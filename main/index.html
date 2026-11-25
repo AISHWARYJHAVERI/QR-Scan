@@ -1425,6 +1425,24 @@
         return { valid: false, raw: text };
     }
 
+    // Full admin and QR-only admin QRs are both type A.
+    function isAdminQR(text) {
+        try {
+            const d = JSON.parse(text);
+            return d.app === 'QRAPP' && d.type === 'A';
+        } catch(e) {
+            return false;
+        }
+    }
+
+    function showAdminScanMessage(label, message) {
+        if (!label) return;
+        label.classList.remove('window-error');
+        label.textContent = message;
+        label.style.color = 'var(--green)';
+        clearTimeout(label.highlightTimeout);
+    }
+
     function setResult(label, result, container, accentBar) {
         console.log(result.data);
         label.classList.remove('window-error');
@@ -1568,7 +1586,21 @@
             let scannedName = null;
             try { const d = JSON.parse(qrValue); if (d.name) scannedName = d.name; } catch(e) {}
             const nameTag = scannedName ? ` ${scannedName}` : '';
-            showToast(`✓${nameTag} scanned in ${slotIcon[data.timeSlot] || ''} ${data.timeSlot}!`, 'success');
+            const baseMessage = `✓${nameTag} scanned in ${slotIcon[data.timeSlot] || ''} ${data.timeSlot}!`;
+            const adminScan = isAdminQR(qrValue) || data.admin === true;
+
+            if (adminScan && data.repeat === true) {
+                const adminRepeatMessage = 'admin scan again successfully';
+                showToast(adminRepeatMessage, 'success');
+                showAdminScanMessage(resultLabel, adminRepeatMessage);
+            } else if (adminScan) {
+                const adminFirstMessage = `Admin scan successful — ${baseMessage}`;
+                showToast(adminFirstMessage, 'success');
+                showAdminScanMessage(resultLabel, adminFirstMessage);
+            } else {
+                showToast(baseMessage, 'success');
+            }
+
             if (data.warning) {
                 showToast(`⚠️ ${data.warning}`, 'warning');
             }
@@ -1585,8 +1617,17 @@
             }
 
             if (err.status === 409) {
-                const slotIcon = { morning: '🌅', afternoon: '☀️', evening: '🌆', night: '🌙' };
-                showToast(`⚠️ Already scanned in ${timeSlot} today!`, 'warning');
+                if (isAdminQR(qrValue) || err.admin === true) {
+                    const adminRepeatMessage = 'admin scan again successfully';
+                    showToast(adminRepeatMessage, 'success');
+                    showAdminScanMessage(resultLabel, adminRepeatMessage);
+                    if (err.warning) {
+                        showToast(`⚠️ ${err.warning}`, 'warning');
+                    }
+                } else {
+                    const slotIcon = { morning: '🌅', afternoon: '☀️', evening: '🌆', night: '🌙' };
+                    showToast(`⚠️ Already scanned in ${timeSlot} today!`, 'warning');
+                }
             } else {
                 const msg = err.error || err.message || 'Scan registration failed';
                 showToast(`✗ ${msg}`, 'error');

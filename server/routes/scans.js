@@ -153,11 +153,16 @@ router.post('/', async (req, res) => {
           timeSlot: existing.timeSlot,
           scannedAt: existing.scannedAt,
           scannedBy: existing.scannedBy,
+          admin: isAdminQr,
+          repeat: true,
           warning: warning,
         });
       }
       return res.status(409).json({
         message: `Already scanned in ${timeSlot} today`,
+        admin: isAdminQr,
+        repeat: true,
+        warning: warning,
       });
     }
     const scan = await Scan.create({ qrValue, scannedBy, scanDate, timeSlot });
@@ -185,6 +190,8 @@ router.post('/', async (req, res) => {
       timeSlot: scan.timeSlot,
       scannedAt: scan.scannedAt,
       scannedBy: scan.scannedBy,
+      admin: isAdminQr,
+      repeat: false,
       warning: warning,
     });
   } catch (err) {
