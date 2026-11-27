@@ -51,6 +51,35 @@ const normalizePermissions = (value) => {
   return result;
 };
 
+// Called by the QR App server when the Super Admin panel loads, so changes
+// made in the Scanner control page are reflected back in the QR App.
+router.get('/read-window', async (req, res) => {
+  if (req.get('x-sync-key') !== SYNC_KEY) {
+    return res.status(401).json({ error: 'Invalid sync key' });
+  }
+
+  try {
+    const settings = await Control.getSettings();
+    const eventDates = Array.isArray(settings.eventDates) ? settings.eventDates : [];
+    const days = eventDates.map(value => Number(String(value).slice(8, 10))).filter(n => Number.isInteger(n) && n >= 1 && n <= 31);
+    const times = (Array.isArray(settings.slots) ? settings.slots : [])
+      .map(slot => `${slot.start}-${slot.end}`);
+
+    res.json({
+      ok: true,
+      days,
+      month: Number(settings.eventMonth),
+      year: Number(settings.eventYear),
+      times,
+      permissions: settings.qrAppPermissions || {},
+      eventDates,
+      timezone: TIMEZONE,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Called by the QR App server after Event Dates are saved.
 // Keeps the scanner window and admin permissions in sync.
 router.post('/sync-window', async (req, res) => {
