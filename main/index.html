@@ -153,6 +153,17 @@
     <!-- ===== Toast Notification Container ===== -->
     <div class="toast-container" id="toast-container"></div>
 
+    <div class="scan-feedback" id="scan-feedback" aria-hidden="true">
+        <div class="scan-feedback-badge">
+            <svg class="scan-feedback-icon scan-feedback-check" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 13l4 4L19 7" pathLength="1" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg class="scan-feedback-icon scan-feedback-cross" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" pathLength="1" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+        </div>
+    </div>
+
     <!-- ===== Change Password Modal ===== -->
     <div class="modal-overlay" id="change-password-modal">
         <div class="modal-card" style="max-width: 400px;">
@@ -860,6 +871,19 @@
             toast.classList.add('toast-out');
             setTimeout(() => toast.remove(), 300);
         }, 4000);
+    };
+
+    // Fast center-screen confirmation: green tick for accepted scans, red X for failures.
+    const scanFeedback = document.getElementById('scan-feedback');
+    const showScanFeedback = (type = 'success') => {
+        if (!scanFeedback) return;
+        scanFeedback.classList.remove('is-visible', 'is-success', 'is-error');
+        void scanFeedback.offsetWidth; // Restart the animation for rapid consecutive scans.
+        scanFeedback.classList.add(type === 'error' ? 'is-error' : 'is-success', 'is-visible');
+        clearTimeout(showScanFeedback.timer);
+        showScanFeedback.timer = setTimeout(() => {
+            scanFeedback.classList.remove('is-visible');
+        }, 420);
     };
 
     // ===== API Helpers =====
@@ -1588,6 +1612,7 @@
             const nameTag = scannedName ? ` ${scannedName}` : '';
             const baseMessage = `✓${nameTag} scanned in ${slotIcon[data.timeSlot] || ''} ${data.timeSlot}!`;
             const adminScan = isAdminQR(qrValue) || data.admin === true;
+            showScanFeedback('success');
 
             if (adminScan && data.repeat === true) {
                 const adminRepeatMessage = 'admin scan again successfully';
@@ -1605,6 +1630,7 @@
                 showToast(`⚠️ ${data.warning}`, 'warning');
             }
         } catch (err) {
+            showScanFeedback('error');
             // Revert optimistic insert
             currentScansList = currentScansList.filter(s => s._id !== tempId);
             if (currentUser && document.getElementById('scans-table-body')) {
