@@ -883,7 +883,7 @@
         clearTimeout(showScanFeedback.timer);
         showScanFeedback.timer = setTimeout(() => {
             scanFeedback.classList.remove('is-visible');
-        }, 1220);
+        }, 370);
     };
 
     // ===== API Helpers =====
@@ -1468,7 +1468,6 @@
     }
 
     function setResult(label, result, container, accentBar) {
-        console.log(result.data);
         label.classList.remove('window-error');
         label.textContent = result.data;
         if (container) {
@@ -1513,7 +1512,7 @@
             // App QR (name+mobile) → auto-register; Plain QR → confirmation popup
             if (parsed.valid) {
                 const now = Date.now();
-                if (result.data !== lastRegisteredValue || (now - lastRegisterTime > 5000)) {
+                if (result.data !== lastRegisteredValue || (now - lastRegisterTime > REPEAT_QR_COOLDOWN_MS)) {
                     lastRegisteredValue = result.data;
                     lastRegisterTime = now;
                     registerScan(result.data, label);
@@ -1555,6 +1554,34 @@
     // ===== Scan Registration with Backend =====
     let currentScansList = [];
 
+    // Event-speed settings: a new QR is never blocked; only the same QR is briefly latched.
+    const REPEAT_QR_COOLDOWN_MS = 1000;
+    const DASHBOARD_ROW_LIMIT = 10;
+    let analyticsRefreshTimer = null;
+
+    // Render only the visible rows instead of the whole in-memory list on every scan.
+    const renderDashboardScans = () => {
+        if (!currentUser || !document.getElementById('scans-table-body')) return;
+        const visible = currentScansList.slice(0, DASHBOARD_ROW_LIMIT);
+        renderScansTable(
+            visible,
+            currentScansList.length,
+            1,
+            Math.max(1, Math.ceil(currentScansList.length / DASHBOARD_ROW_LIMIT)),
+        );
+    };
+
+    // Debounce the analytics request so rapid scans don't each trigger a network call.
+    const scheduleAnalyticsRefresh = () => {
+        clearTimeout(analyticsRefreshTimer);
+        analyticsRefreshTimer = setTimeout(() => {
+            apiCall('/scans/analytics').then(s => {
+                const ue = document.getElementById('stat-unique');
+                if (ue) ue.textContent = s.uniqueQRs || 0;
+            }).catch(() => {});
+        }, 1200);
+    };
+
     const registerScan = async (qrValue, resultLabel = null) => {
         // Optimistic UI Update: immediately prepend to local scans list and update UI
         const timeSlot = (() => {
@@ -1576,8 +1603,8 @@
         currentScansList.unshift(tempScan);
 
         // Pre-render the scans table immediately
-        if (currentUser && document.getElementById('scans-table-body')) {
-            renderScansTable(currentScansList, currentScansList.length, 1, 1);
+        if (currentUser) {
+            renderDashboardScans();
             // Optimistically update counts
             const totalEl = document.getElementById('stat-total');
             if (totalEl) totalEl.textContent = parseInt(totalEl.textContent || 0) + 1;
@@ -1597,13 +1624,9 @@
                 currentScansList[idx] = { ...data, _id: data._id || data.id };
             }
 
-            if (currentUser && document.getElementById('scans-table-body')) {
-                renderScansTable(currentScansList, currentScansList.length, 1, 1);
-                // Silently refresh uniqueQRs stat from server
-                apiCall('/scans/analytics').then(s => {
-                    const ue = document.getElementById('stat-unique');
-                    if (ue) ue.textContent = s.uniqueQRs || 0;
-                }).catch(() => {});
+            if (currentUser) {
+                renderDashboardScans();
+                scheduleAnalyticsRefresh();
             }
 
             const slotIcon = { morning: '🌅', afternoon: '☀️', evening: '🌆', night: '🌙' };
@@ -1633,8 +1656,8 @@
             showScanFeedback('error');
             // Revert optimistic insert
             currentScansList = currentScansList.filter(s => s._id !== tempId);
-            if (currentUser && document.getElementById('scans-table-body')) {
-                renderScansTable(currentScansList, currentScansList.length, 1, 1);
+            renderDashboardScans();
+            if (currentUser) {
                 // Revert counts
                 const totalEl = document.getElementById('stat-total');
                 if (totalEl) totalEl.textContent = Math.max(0, parseInt(totalEl.textContent || 0) - 1);
