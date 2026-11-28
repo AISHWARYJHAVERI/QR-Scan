@@ -18,6 +18,141 @@
 
 <div class="menu-overlay" id="menu-overlay"></div>
 
+<!-- ===== Toast Notification Container ===== -->
+<div class="toast-container" id="toast-container"></div>
+
+<div class="scan-feedback" id="scan-feedback" aria-hidden="true">
+    <div class="scan-feedback-badge">
+        <svg class="scan-feedback-icon scan-feedback-check" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 13l4 4L19 7" pathLength="1" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <svg class="scan-feedback-icon scan-feedback-cross" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" pathLength="1" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+    </div>
+</div>
+
+<!-- ===== Auth Modal (Login / Register) ===== -->
+<div class="modal-overlay" id="login-modal">
+    <div class="modal-card">
+        <button class="close-modal" id="close-login-modal">&times;</button>
+        <div class="auth-tabs">
+            <button class="auth-tab active" id="tab-login">Login</button>
+            <button class="auth-tab" id="tab-register">Register</button>
+        </div>
+        <!-- Login Form -->
+        <div id="login-form-container">
+            <h2 class="gradient-text">Welcome Back</h2>
+            <p class="modal-subtitle">Login to your account</p>
+            <form class="modal-form" id="login-form">
+                <div class="modal-error" id="login-error">
+                    <i data-lucide="alert-triangle" style="width: 16px; height: 16px; flex-shrink: 0;"></i>
+                    <span id="login-error-text"></span>
+                </div>
+                <div class="form-group">
+                    <label for="login-email">Username or Email</label>
+                    <input id="login-email" type="text" placeholder="Username or email" required autocomplete="username">
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <div class="password-wrapper">
+                        <input id="login-password" type="password" placeholder="Enter password" required>
+                        <button type="button" class="password-toggle" data-target="login-password" tabindex="-1" aria-label="Show password">
+                            <i data-lucide="eye" class="password-toggle-icon"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="submit-btn" id="login-submit-btn">Login</button>
+            </form>
+        </div>
+        <!-- Register Form -->
+        <div id="register-form-container" style="display:none;">
+            <h2 class="gradient-text">Create Account</h2>
+            <p class="modal-subtitle">Register a new account</p>
+            <form class="modal-form" id="register-form">
+                <div class="modal-error" id="register-error">
+                    <i data-lucide="alert-triangle" style="width: 16px; height: 16px; flex-shrink: 0;"></i>
+                    <span id="register-error-text"></span>
+                </div>
+                <div class="form-group">
+                    <label for="register-username">Username</label>
+                    <input id="register-username" type="text" placeholder="Choose a username" required>
+                </div>
+                <div class="form-group">
+                    <label for="register-email">Email</label>
+                    <input id="register-email" type="email" placeholder="your@email.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="register-password">Password</label>
+                    <div class="password-wrapper">
+                        <input id="register-password" type="password" placeholder="Choose a password" required>
+                        <button type="button" class="password-toggle" data-target="register-password" tabindex="-1" aria-label="Show password">
+                            <i data-lucide="eye" class="password-toggle-icon"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="register-confirm">Confirm Password</label>
+                    <div class="password-wrapper">
+                        <input id="register-confirm" type="password" placeholder="Confirm your password" required>
+                        <button type="button" class="password-toggle" data-target="register-confirm" tabindex="-1" aria-label="Show password">
+                            <i data-lucide="eye" class="password-toggle-icon"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="submit-btn" id="register-submit-btn">Register</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ===== Change Password Modal ===== -->
+<div class="modal-overlay" id="change-password-modal">
+    <div class="modal-card" style="max-width: 400px;">
+        <button class="close-modal" id="close-change-password-modal">&times;</button>
+        <h2 class="gradient-text">Change Password</h2>
+        <p class="modal-subtitle">Update your account password</p>
+        <form class="modal-form" id="change-password-form">
+            <div class="modal-error" id="change-password-error">
+                <i data-lucide="alert-triangle" style="width: 16px; height: 16px; flex-shrink: 0;"></i>
+                <span id="change-password-error-text"></span>
+            </div>
+            <div class="form-group">
+                <label for="change-current-password">Current Password</label>
+                <div class="password-wrapper">
+                    <input id="change-current-password" type="password" placeholder="Enter current password" required>
+                    <button type="button" class="password-toggle" data-target="change-current-password" tabindex="-1" aria-label="Show password">
+                        <i data-lucide="eye" class="password-toggle-icon"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="change-new-password">New Password</label>
+                <div class="password-wrapper">
+                    <input id="change-new-password" type="password" placeholder="Enter new password" required>
+                    <button type="button" class="password-toggle" data-target="change-new-password" tabindex="-1" aria-label="Show password">
+                        <i data-lucide="eye" class="password-toggle-icon"></i>
+                    </button>
+                </div>
+            </div>
+            <button type="submit" class="submit-btn" id="change-password-submit-btn">Change Password</button>
+        </form>
+    </div>
+</div>
+
+<!-- ===== Confirmation Popup for Plain QR Codes ===== -->
+<div class="modal-overlay" id="confirm-modal">
+    <div class="modal-card" style="max-width: 400px; text-align: center; padding: 2rem;">
+        <h2 class="gradient-text" style="margin-bottom: 0.25rem;">QR Code Detected</h2>
+        <p style="color: var(--text-muted); font-size: 0.85rem; word-break: break-all; margin: 0 0 1.25rem; max-height: 80px; overflow-y: auto;" id="confirm-qr-preview"></p>
+        <p style="margin: 0 0 1.5rem; color: var(--text-main);">Would you like to add this scan to the dashboard?</p>
+        <div style="display: flex; gap: 0.75rem; justify-content: center;">
+            <button class="btn btn-primary" id="confirm-yes" style="min-width: 110px;">Yes, Add</button>
+            <button class="btn btn-secondary" id="confirm-no" style="min-width: 110px;">No, Dismiss</button>
+        </div>
+    </div>
+</div>
+
 <div class="container">
     <!-- Header Section -->
     <header>
@@ -75,141 +210,6 @@
             </div>
         </div>
     </header>
-
-    <!-- ===== Auth Modal (Login / Register) ===== -->
-    <div class="modal-overlay" id="login-modal">
-        <div class="modal-card">
-            <button class="close-modal" id="close-login-modal">&times;</button>
-            <div class="auth-tabs">
-                <button class="auth-tab active" id="tab-login">Login</button>
-                <button class="auth-tab" id="tab-register">Register</button>
-            </div>
-            <!-- Login Form -->
-            <div id="login-form-container">
-                <h2 class="gradient-text">Welcome Back</h2>
-                <p class="modal-subtitle">Login to your account</p>
-                <form class="modal-form" id="login-form">
-                    <div class="modal-error" id="login-error">
-                        <i data-lucide="alert-triangle" style="width: 16px; height: 16px; flex-shrink: 0;"></i>
-                        <span id="login-error-text"></span>
-                    </div>
-                    <div class="form-group">
-                        <label for="login-email">Username or Email</label>
-                        <input id="login-email" type="text" placeholder="Username or email" required autocomplete="username">
-                    </div>
-                    <div class="form-group">
-                        <label for="login-password">Password</label>
-                        <div class="password-wrapper">
-                            <input id="login-password" type="password" placeholder="Enter password" required>
-                            <button type="button" class="password-toggle" data-target="login-password" tabindex="-1" aria-label="Show password">
-                                <i data-lucide="eye" class="password-toggle-icon"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <button type="submit" class="submit-btn" id="login-submit-btn">Login</button>
-                </form>
-            </div>
-            <!-- Register Form -->
-            <div id="register-form-container" style="display:none;">
-                <h2 class="gradient-text">Create Account</h2>
-                <p class="modal-subtitle">Register a new account</p>
-                <form class="modal-form" id="register-form">
-                    <div class="modal-error" id="register-error">
-                        <i data-lucide="alert-triangle" style="width: 16px; height: 16px; flex-shrink: 0;"></i>
-                        <span id="register-error-text"></span>
-                    </div>
-                    <div class="form-group">
-                        <label for="register-username">Username</label>
-                        <input id="register-username" type="text" placeholder="Choose a username" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="register-email">Email</label>
-                        <input id="register-email" type="email" placeholder="your@email.com" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="register-password">Password</label>
-                        <div class="password-wrapper">
-                            <input id="register-password" type="password" placeholder="Choose a password" required>
-                            <button type="button" class="password-toggle" data-target="register-password" tabindex="-1" aria-label="Show password">
-                                <i data-lucide="eye" class="password-toggle-icon"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label for="register-confirm">Confirm Password</label>
-                        <div class="password-wrapper">
-                            <input id="register-confirm" type="password" placeholder="Confirm your password" required>
-                            <button type="button" class="password-toggle" data-target="register-confirm" tabindex="-1" aria-label="Show password">
-                                <i data-lucide="eye" class="password-toggle-icon"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <button type="submit" class="submit-btn" id="register-submit-btn">Register</button>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- ===== Toast Notification Container ===== -->
-    <div class="toast-container" id="toast-container"></div>
-
-    <div class="scan-feedback" id="scan-feedback" aria-hidden="true">
-        <div class="scan-feedback-badge">
-            <svg class="scan-feedback-icon scan-feedback-check" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M5 13l4 4L19 7" pathLength="1" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <svg class="scan-feedback-icon scan-feedback-cross" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" pathLength="1" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-        </div>
-    </div>
-
-    <!-- ===== Change Password Modal ===== -->
-    <div class="modal-overlay" id="change-password-modal">
-        <div class="modal-card" style="max-width: 400px;">
-            <button class="close-modal" id="close-change-password-modal">&times;</button>
-            <h2 class="gradient-text">Change Password</h2>
-            <p class="modal-subtitle">Update your account password</p>
-            <form class="modal-form" id="change-password-form">
-                <div class="modal-error" id="change-password-error">
-                    <i data-lucide="alert-triangle" style="width: 16px; height: 16px; flex-shrink: 0;"></i>
-                    <span id="change-password-error-text"></span>
-                </div>
-                <div class="form-group">
-                    <label for="change-current-password">Current Password</label>
-                    <div class="password-wrapper">
-                        <input id="change-current-password" type="password" placeholder="Enter current password" required>
-                        <button type="button" class="password-toggle" data-target="change-current-password" tabindex="-1" aria-label="Show password">
-                            <i data-lucide="eye" class="password-toggle-icon"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label for="change-new-password">New Password</label>
-                    <div class="password-wrapper">
-                        <input id="change-new-password" type="password" placeholder="Enter new password" required>
-                        <button type="button" class="password-toggle" data-target="change-new-password" tabindex="-1" aria-label="Show password">
-                            <i data-lucide="eye" class="password-toggle-icon"></i>
-                        </button>
-                    </div>
-                </div>
-                <button type="submit" class="submit-btn" id="change-password-submit-btn">Change Password</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- ===== Confirmation Popup for Plain QR Codes ===== -->
-    <div class="modal-overlay" id="confirm-modal">
-        <div class="modal-card" style="max-width: 400px; text-align: center; padding: 2rem;">
-            <h2 class="gradient-text" style="margin-bottom: 0.25rem;">QR Code Detected</h2>
-            <p style="color: var(--text-muted); font-size: 0.85rem; word-break: break-all; margin: 0 0 1.25rem; max-height: 80px; overflow-y: auto;" id="confirm-qr-preview"></p>
-            <p style="margin: 0 0 1.5rem; color: var(--text-main);">Would you like to add this scan to the dashboard?</p>
-            <div style="display: flex; gap: 0.75rem; justify-content: center;">
-                <button class="btn btn-primary" id="confirm-yes" style="min-width: 110px;">Yes, Add</button>
-                <button class="btn btn-secondary" id="confirm-no" style="min-width: 110px;">No, Dismiss</button>
-            </div>
-        </div>
-    </div>
 
     <!-- SECTION 1: SCANNER DASHBOARD -->
     <main id="dashboard-section" class="page-section active">
