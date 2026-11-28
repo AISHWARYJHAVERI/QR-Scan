@@ -2,8 +2,10 @@ const bcrypt = require('bcryptjs');
 const { getDb } = require('./db');
 
 const USERNAME = 'aishwary';
-// Pre-computed bcrypt hash of the chosen control-page password. Plain text is never stored.
-const SEED_HASH = '$2a$10$ma6fAkmZ5s7D5051oJrAv.GvPx/9xuJ2okwBScsjRsRkeZ2qNycHO';
+// Pre-computed bcrypt hashes. Plain text passwords are never stored.
+const SUPER_HASH = '$2a$10$k/QgLczcu1e8KWPVbTGjY.kAJFmh7h6rIX2yQ9s5rv.4WdCdGQZNy';
+const ADMIN_HASH = '$2a$10$L2C1Ku7XZ3wKDu4oYyqgNuaiVkP1tiTwKzapjHKef5bT.oP2v9Ym.';
+const ROLE_HASHES = { super: SUPER_HASH, admin: ADMIN_HASH };
 const TIMEZONE = 'Asia/Kolkata';
 
 const DEFAULT_SLOTS = [
@@ -37,17 +39,26 @@ async function ensureSeeded() {
   if (seeded) return;
   const db = getDb();
   const creds = db.collection('controlCredentials');
-  if (!(await creds.findOne({ username: USERNAME }))) {
-    await creds.insertOne({
-      username: USERNAME,
-      passwordHash: SEED_HASH,
-      isAdmin: true,
-      isSuperAdmin: true,
-      settingsAccess: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+  for (const [role, hash] of Object.entries(ROLE_HASHES)) {
+    await creds.updateOne(
+      { username: USERNAME, role },
+      {
+        $set: {
+          username: USERNAME,
+          role,
+          passwordHash: hash,
+          isAdmin: true,
+          isSuperAdmin: role === 'super',
+          settingsAccess: true,
+          updatedAt: new Date(),
+        },
+        $setOnInsert: { createdAt: new Date() },
+      },
+      { upsert: true }
+    );
   }
+  // Only the two seeded role-based logins remain valid.
+  await creds.deleteMany({ username: USERNAME, role: { $exists: false } });
   const settings = db.collection('scanSettings');
   if (!(await settings.findOne({ key: 'main' }))) {
     await settings.insertOne({
@@ -314,20 +325,30 @@ const Control = {
 
   async verifyCredentials(username, password) {
     await ensureSeeded();
-    if (String(username || '').toLowerCase() !== USERNAME) return false;
+    if (String(username || '').toLowerCase() !== USERNAME || !password) return null;
     const db = getDb();
-    const credential = await db.collection('controlCredentials').findOne({ username: USERNAME });
-    if (!credential || !password) return false;
-    return bcrypt.compare(String(password), credential.passwordHash);
+    const credentials = await db.collection('controlCredentials').find({ username: USERNAME }).toArray();
+    // Super admin is checked first so its credential always wins if hashes ever collide.
+    for (const role of ['super', 'admin']) {
+      const credential = credentials.find(c => c.role === role);
+      if (credential && credential.passwordHash
+        && await bcrypt.compare(String(password), credential.passwordHash)) {
+        return { role, credential };
+      }
+    }
+    return null;
   },
 
-  async getControlUser() {
+  async getControlUser(role = 'super') {
     await ensureSeeded();
+    const isAdmin = role === 'admin';
     return {
-      id: 'control',
+      id: isAdmin ? 'control-admin' : 'control',
       username: USERNAME,
+      displayName: isAdmin ? 'Aishwary (Admin)' : 'Aishwary (Super Admin)',
+      role: isAdmin ? 'admin' : 'super',
       isAdmin: true,
-      isSuperAdmin: true,
+      isSuperAdmin: !isAdmin,
       settingsAccess: true,
     };
   },
@@ -337,8 +358,9 @@ const Control = {
     const db = getDb();
     const hash = await bcrypt.hash(String(newPassword), 10);
     await db.collection('controlCredentials').updateOne(
-      { username: USERNAME },
-      { $set: { passwordHash: hash, updatedAt: new Date() } }
+      { username: USERNAME, role: 'super' },
+      { $set: { passwordHash: hash, updatedAt: new Date() } },
+      { upsert: true }
     );
   },
 

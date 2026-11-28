@@ -554,6 +554,12 @@
             </div>
         </div>
 
+        <!-- Scanned By Breakdown (realtime) -->
+        <div class="scanner-breakdown">
+            <h3>Scanned By</h3>
+            <div id="scanner-breakdown-list" class="scanner-breakdown-list">No scans yet</div>
+        </div>
+
         <!-- Scans Table -->
         <div class="table-wrapper">
             <table class="scans-table" id="scans-table">
@@ -562,12 +568,13 @@
                         <th>QR Value</th>
                         <th>Time Slot</th>
                         <th>Scanned At</th>
+                        <th>Scanned By</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody id="scans-table-body">
                     <tr>
-                        <td class="empty-message" colspan="4">
+                        <td class="empty-message" colspan="5">
                             <i data-lucide="inbox" style="width: 32px; height: 32px;"></i>
                             No scans yet. Start scanning QR codes!
                         </td>
@@ -629,6 +636,34 @@
                 </tbody>
             </table>
         </div>
+
+        <div class="admin-section-header" style="margin-top: 2rem;">
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: white;">Create New Admin</h3>
+        </div>
+        <form class="modal-form admin-create-form" id="admin-create-form">
+            <div class="modal-error" id="admin-create-error">
+                <i data-lucide="alert-triangle" style="width: 16px; height: 16px; flex-shrink: 0;"></i>
+                <span id="admin-create-error-text"></span>
+            </div>
+            <div class="form-group">
+                <label for="admin-create-username">Username</label>
+                <input id="admin-create-username" type="text" placeholder="Choose a username" required>
+            </div>
+            <div class="form-group">
+                <label for="admin-create-email">Email</label>
+                <input id="admin-create-email" type="email" placeholder="admin@email.com" required>
+            </div>
+            <div class="form-group">
+                <label for="admin-create-password">Password</label>
+                <div class="password-wrapper">
+                    <input id="admin-create-password" type="password" placeholder="Choose a password" required>
+                    <button type="button" class="password-toggle" data-target="admin-create-password" tabindex="-1" aria-label="Show password">
+                        <i data-lucide="eye" class="password-toggle-icon"></i>
+                    </button>
+                </div>
+            </div>
+            <button type="submit" class="submit-btn" id="admin-create-submit-btn">Create Admin</button>
+        </form>
 
         <div class="admin-section-header" style="margin-top: 2rem;">
             <h3 style="font-size: 1.1rem; font-weight: 700; color: white;">Data Management</h3>
@@ -773,6 +808,18 @@
     // ===== Token & Auth Management =====
     let currentUser = null;
 
+    // The front gate is the exact same auth card as the in-app login, shown full-screen.
+    const setGateMode = (active) => {
+        const closeBtn = document.getElementById('close-login-modal');
+        if (active) {
+            loginModal.classList.add('gate-mode', 'active');
+            if (closeBtn) closeBtn.style.display = 'none';
+        } else {
+            loginModal.classList.remove('gate-mode', 'active');
+            if (closeBtn) closeBtn.style.display = '';
+        }
+    };
+
     const getToken = () => localStorage.getItem('qr_scanner_token');
 
     let currentPageSection = 'dashboard-section';
@@ -781,6 +828,7 @@
         localStorage.setItem('qr_scanner_token', token);
         currentUser = user;
         if (user) {
+            setGateMode(false);
             loginBtn.style.display = 'none';
             loggedInInfo.style.display = 'flex';
             authUserName.textContent = user.isAdmin ? `${user.username} (Admin)` : user.username;
@@ -826,6 +874,7 @@
         menuItems.forEach(mi => mi.classList.remove('active'));
         document.querySelector('.menu-item[data-target="dashboard-section"]').classList.add('active');
         currentPageSection = 'dashboard-section';
+        setGateMode(true);
         if (scanner) scanner.stop();
     };
 
@@ -838,25 +887,10 @@
     };
 
     const checkAuth = async () => {
-        const token = getToken();
-        if (!token) {
-            clearAuth();
-            return false;
-        }
-        try {
-            const res = await fetch(`${API_BASE}/auth/me`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (!res.ok) throw new Error('Invalid token');
-            const data = await res.json();
-            setAuth(token, data.user);
-            navigateToSection('analytics-section');
-            loadAnalytics();
-            return true;
-        } catch {
-            clearAuth();
-            return false;
-        }
+        // Strict front gate: every site open starts at login, regardless of a saved token.
+        localStorage.removeItem('qr_scanner_token');
+        clearAuth();
+        return false;
     };
 
     // ===== Toast Notifications =====
@@ -911,7 +945,10 @@
         loginForm.reset();
         registerForm.reset();
     };
-    const hideLoginModal = () => loginModal.classList.remove('active');
+    const hideLoginModal = () => {
+        if (loginModal.classList.contains('gate-mode')) return;
+        loginModal.classList.remove('active');
+    };
 
     loginBtn.addEventListener('click', showLoginModal);
 
@@ -1468,6 +1505,10 @@
     }
 
     function setResult(label, result, container, accentBar) {
+        if (!currentUser) {
+            showToast('Please login to scan', 'error');
+            return;
+        }
         label.classList.remove('window-error');
         label.textContent = result.data;
         if (container) {
@@ -1596,7 +1637,9 @@
             _id: tempId,
             qrValue: qrValue,
             timeSlot: timeSlot,
-            scannedAt: new Date().toISOString()
+            scannedAt: new Date().toISOString(),
+            scannedByName: currentUser ? (currentUser.displayName || currentUser.username) : 'anonymous',
+            scannedBy: currentUser ? currentUser.id : 'anonymous'
         };
 
         // Add to active local list
@@ -1754,6 +1797,14 @@
             document.getElementById('stat-night').textContent = (data.stats.bySlot || {}).night || 0;
             document.getElementById('stat-unique').textContent = data.stats.uniqueQRs || 0;
 
+            const scannerList = document.getElementById('scanner-breakdown-list');
+            if (scannerList) {
+                const byScanner = data.stats.byScanner || [];
+                scannerList.innerHTML = byScanner.length
+                    ? byScanner.map(s => `<div class="scanner-breakdown-row"><span>${escapeHtml(s.name)}</span><strong>${s.count}</strong></div>`).join('')
+                    : 'No scans yet';
+            }
+
             analyticsPage = data.page || 1;
             currentScansList = data.scans || [];
             renderScansTable(currentScansList, data.total || 0, data.page || 1, data.totalPages || 1);
@@ -1763,11 +1814,18 @@
         }
     };
 
+    // Realtime: refresh the live table and Scanned By breakdown while the dashboard is open.
+    setInterval(() => {
+        if (currentUser && currentPageSection === 'analytics-section') {
+            loadAnalytics(analyticsPage);
+        }
+    }, 5000);
+
     const renderScansTable = (scans, total, page, totalPages) => {
         const tbody = document.getElementById('scans-table-body');
 
         if (!scans.length) {
-            tbody.innerHTML = `<tr><td class="empty-message" colspan="4"><i data-lucide="inbox" style="width: 32px; height: 32px;"></i>No scans found</td></tr>`;
+            tbody.innerHTML = `<tr><td class="empty-message" colspan="5"><i data-lucide="inbox" style="width: 32px; height: 32px;"></i>No scans found</td></tr>`;
             lucide.createIcons();
             return;
         }
@@ -1781,6 +1839,7 @@
                 <td class="qr-cell">${(() => { try { const d = JSON.parse(s.qrValue); return d.name || 'App QR'; } catch(e) { return 'Plain QR'; } })()}</td>
                 <td><span class="${slotClass}">${slotIcons[s.timeSlot] || ''} ${s.timeSlot}</span></td>
                 <td class="time-cell">${time}</td>
+                <td class="scanned-by-cell">${escapeHtml(s.scannedByName || s.scannedBy || 'anonymous')}</td>
                 <td class="actions-cell">
                     <button class="btn-icon-only edit-scan-btn" data-id="${id}" data-qr="${escapeHtml(s.qrValue)}" data-slot="${s.timeSlot}" data-time="${s.scannedAt}" title="Edit">
                         <i data-lucide="pencil" style="width: 14px; height: 14px;"></i>
@@ -1995,6 +2054,39 @@
             showToast('Failed to load admin panel', 'error');
         }
     };
+
+    // Create a new admin (exempt from the registration cap)
+    const adminCreateForm = document.getElementById('admin-create-form');
+    const adminCreateError = document.getElementById('admin-create-error');
+    const adminCreateErrorText = document.getElementById('admin-create-error-text');
+    const adminCreateSubmitBtn = document.getElementById('admin-create-submit-btn');
+    lucide.createIcons();
+
+    adminCreateForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        adminCreateSubmitBtn.disabled = true;
+        adminCreateSubmitBtn.textContent = 'Creating...';
+        adminCreateError.classList.remove('active');
+        try {
+            await apiCall('/admin/users', {
+                method: 'POST',
+                body: JSON.stringify({
+                    username: document.getElementById('admin-create-username').value,
+                    email: document.getElementById('admin-create-email').value,
+                    password: document.getElementById('admin-create-password').value,
+                }),
+            });
+            showToast('Admin account created', 'success');
+            adminCreateForm.reset();
+            loadAdminPanel();
+        } catch (err) {
+            adminCreateErrorText.textContent = err.error || err.message || 'Failed to create admin';
+            adminCreateError.classList.add('active');
+        } finally {
+            adminCreateSubmitBtn.disabled = false;
+            adminCreateSubmitBtn.textContent = 'Create Admin';
+        }
+    });
 
     // Admin action buttons
     document.getElementById('admin-clear-all-btn').addEventListener('click', async () => {

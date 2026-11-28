@@ -53,11 +53,18 @@ const getTimeSlot = () => {
 };
 
 const Scan = {
-  async create({ qrValue, scannedBy, scanDate, timeSlot }) {
+  async create({ qrValue, scannedBy, scannedByName, scanDate, timeSlot }) {
     const scans = await getCollection();
     const slot = timeSlot || getTimeSlot();
     const date = scanDate || new Date().toISOString().slice(0, 10);
-    const doc = { qrValue, scannedBy, scanDate: date, timeSlot: slot, scannedAt: new Date() };
+    const doc = {
+      qrValue,
+      scannedBy,
+      scannedByName: scannedByName || String(scannedBy || 'anonymous'),
+      scanDate: date,
+      timeSlot: slot,
+      scannedAt: new Date(),
+    };
     const result = await scans.insertOne(doc);
     return { ...doc, _id: result.insertedId };
   },
@@ -137,13 +144,23 @@ const Scan = {
 
   async getGlobalAnalytics() {
     const scans = await getCollection();
-    const [total, bySlot, uniqueQRs, uniqueScannedBy] = await Promise.all([
+    const [total, bySlot, uniqueQRs, uniqueScannedBy, byScanner] = await Promise.all([
       scans.countDocuments(),
       scans.aggregate([
         { $group: { _id: '$timeSlot', count: { $sum: 1 } } },
       ]).toArray(),
       scans.distinct('qrValue'),
       scans.distinct('scannedBy'),
+      scans.aggregate([
+        {
+          $group: {
+            _id: { $ifNull: ['$scannedByName', '$scannedBy'] },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { count: -1 } },
+        { $limit: 10 },
+      ]).toArray(),
     ]);
     const bySlotMap = { morning: 0, afternoon: 0, evening: 0, night: 0 };
     bySlot.forEach(s => { bySlotMap[s._id] = s.count; });
@@ -152,6 +169,7 @@ const Scan = {
       bySlot: bySlotMap,
       uniqueQRs: uniqueQRs.length,
       totalUsers: uniqueScannedBy.length,
+      byScanner: byScanner.map(s => ({ name: s._id || 'unknown', count: s.count })),
     };
   },
 };

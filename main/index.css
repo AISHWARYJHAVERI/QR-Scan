@@ -2055,3 +2055,53 @@ select option {
     transform: none;
   }
 }
+
+/* ===== Front login gate: same auth card, shown full-screen ===== */
+.modal-overlay.gate-mode {
+  z-index: 5000;
+}
+.modal-overlay.gate-mode .close-modal {
+  display: none !important;
+}
+
+/* ===== Scanned By column + realtime breakdown ===== */
+.scanned-by-cell {
+  color: var(--cyan);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.scanner-breakdown {
+  margin: 1rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 12px;
+  background: rgba(13, 23, 48, 0.7);
+}
+.scanner-breakdown h3 {
+  font-size: 0.95rem;
+  color: var(--text-main);
+  margin-bottom: 0.75rem;
+}
+.scanner-breakdown-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.scanner-breakdown-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.07);
+}
+.scanner-breakdown-row strong {
+  color: var(--green);
+}
+.admin-create-form {
+  max-width: 520px;
+  margin-top: 0.75rem;
+}

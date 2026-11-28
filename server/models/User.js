@@ -13,19 +13,24 @@ const createUserCollection = async () => {
 };
 
 const User = {
-  async create({ username, email, password }) {
+  async create({ username, email, password, isAdmin = false, createdByAdmin = false }) {
     const users = await createUserCollection();
-    const count = await users.countDocuments({});
-    const isAdmin = count === 0;
     const doc = {
       username,
       email,
       password,
-      isAdmin,
+      isAdmin: !!isAdmin,
+      createdByAdmin: !!createdByAdmin,
       createdAt: new Date(),
     };
     const result = await users.insertOne(doc);
     return { ...doc, _id: result.insertedId };
+  },
+
+  // Self-registered accounts only; admin-created accounts are exempt from the cap.
+  async countSelfRegistered() {
+    const users = await createUserCollection();
+    return users.countDocuments({ createdByAdmin: { $ne: true } });
   },
 
   async findByEmail(email) {

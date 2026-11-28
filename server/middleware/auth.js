@@ -32,7 +32,7 @@ const invalidateUser = (id) => {
 
 const resolveUser = async (decoded) => {
   if (decoded.control) {
-    return Control.getControlUser();
+    return Control.getControlUser(decoded.role || 'super');
   }
   let cached = userCache.get(decoded.userId);
   if (!cached) {
@@ -44,6 +44,7 @@ const resolveUser = async (decoded) => {
       id: user._id.toString(),
       username: user.username,
       email: user.email,
+      displayName: user.username,
       isAdmin: !!user.isAdmin,
       settingsAccess: !!permission.pageAccess,
       scanOverride: !!permission.scanOverride,

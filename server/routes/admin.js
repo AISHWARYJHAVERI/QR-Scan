@@ -1,4 +1,5 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
 const middleware = require('../middleware/auth');
 const User = require('../models/User');
 const { Scan } = require('../models/Scan');
@@ -68,6 +69,42 @@ router.put('/users/:id', auth, requireAdmin, async (req, res) => {
     if (result.matchedCount === 0) return res.status(404).json({ error: 'User not found' });
     invalidateUser(req.params.id);
     res.json({ message: `Admin access ${isAdmin ? 'granted' : 'revoked'}`, id: req.params.id, isAdmin });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /admin/users — create a new admin account (admin only). Exempt from the registration cap.
+router.post('/users', auth, requireAdmin, async (req, res) => {
+  try {
+    const { username, email, password } = req.body;
+    if (!username || !email || !password) {
+      return res.status(400).json({ error: 'Username, email, and password required' });
+    }
+    if (await User.findByEmail(email)) {
+      return res.status(409).json({ error: 'Email already registered' });
+    }
+    if (await User.findByUsername(username)) {
+      return res.status(409).json({ error: 'Username already registered' });
+    }
+    const hashed = await bcrypt.hash(password, 10);
+    const user = await User.create({
+      username,
+      email,
+      password: hashed,
+      isAdmin: true,
+      createdByAdmin: true,
+    });
+    res.status(201).json({
+      message: 'Admin created',
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        displayName: user.username,
+        isAdmin: true,
+      },
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

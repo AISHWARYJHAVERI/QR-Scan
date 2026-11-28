@@ -13,14 +13,29 @@ router.post('/register', async (req, res) => {
     if (!username || !email || !password) {
       return res.status(400).json({ error: 'Username, email, and password required' });
     }
-    const existing = await User.findByEmail(email);
-    if (existing) {
+    if (await User.findByEmail(email)) {
       return res.status(409).json({ error: 'Email already registered' });
     }
+    if (await User.findByUsername(username)) {
+      return res.status(409).json({ error: 'Username already registered' });
+    }
+    // Only two self-registrations are allowed (Aishwary and admin-created accounts excluded).
+    if (await User.countSelfRegistered() >= 2) {
+      return res.status(403).json({ error: 'Registration is closed', code: 'REGISTRATION_CLOSED' });
+    }
     const hashed = await bcrypt.hash(password, 10);
-    const user = await User.create({ username, email, password: hashed });
+    const user = await User.create({ username, email, password: hashed, isAdmin: true });
     const token = jwt.sign({ userId: user._id.toString() }, process.env.JWT_SECRET, { expiresIn: '7d' });
-    res.status(201).json({ token, user: { id: user._id, username: user.username, email: user.email, isAdmin: !!user.isAdmin } });
+    res.status(201).json({
+      token,
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        displayName: user.username,
+        isAdmin: !!user.isAdmin,
+      },
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -34,15 +49,22 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Username/email and password required' });
     }
 
-    // Control-page credentials are checked first. A wrong password falls through
-    // to the normal user database (so another account can share the same username).
-    if (identifier.toLowerCase() === Control.username.toLowerCase()
-      && await Control.verifyCredentials(identifier, password)) {
-      const token = jwt.sign({ userId: 'control', control: true }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    // Two privileged logins share the username. The super-admin password always goes
+    // to the super-admin page; the admin password enters the main app. A wrong password
+    // falls through to the normal user database.
+    const controlMatch = await Control.verifyCredentials(identifier, password);
+    if (controlMatch) {
+      const role = controlMatch.role;
+      const controlUser = await Control.getControlUser(role);
+      const token = jwt.sign(
+        { userId: controlUser.id, control: true, role },
+        process.env.JWT_SECRET,
+        { expiresIn: '7d' }
+      );
       return res.json({
         token,
-        user: { id: 'control', username: Control.username, isAdmin: true, settingsAccess: true },
-        redirect: '/control.html',
+        user: controlUser,
+        redirect: role === 'super' ? '/control.html' : null,
       });
     }
 
@@ -63,8 +85,10 @@ router.post('/login', async (req, res) => {
         id: user._id,
         username: user.username,
         email: user.email,
+        displayName: user.username,
         isAdmin: !!user.isAdmin,
         settingsAccess: !!permission.pageAccess,
+        scanOverride: !!permission.scanOverride,
       },
       redirect: null,
     });

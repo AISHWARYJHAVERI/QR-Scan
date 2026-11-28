@@ -8,37 +8,22 @@ const router = express.Router();
 const auth = middleware.auth;
 const requireAdmin = middleware.requireAdmin;
 
-router.post('/', async (req, res) => {
+// Scanning is login-only: every scan is attributed to the signed-in account.
+router.post('/', auth, async (req, res) => {
   try {
     const { qrValue } = req.body;
     if (!qrValue) {
       return res.status(400).json({ error: 'qrValue required' });
     }
 
-    let scannedBy = 'anonymous';
-    let parsedName = null;
+    const currentUser = req.user;
+    const scannedBy = currentUser.id;
+    const scannedByName = currentUser.displayName || currentUser.username || String(currentUser.id);
     let parsedQr = null;
     try {
-      const parsed = JSON.parse(qrValue);
-      parsedQr = parsed;
-      if (parsed.name && (parsed.mobile || parsed.phone)) {
-        parsedName = parsed.name;
-        scannedBy = parsedName;
-      }
+      parsedQr = JSON.parse(qrValue);
     } catch (e) {
-      // Plain text QR — keep scannedBy as 'anonymous'
-    }
-    let currentUser = null;
-    const header = req.headers.authorization;
-    if (header && header.startsWith('Bearer ')) {
-      try {
-        const token = header.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        currentUser = await middleware.resolveUser(decoded);
-        if (currentUser) scannedBy = currentUser.id;
-      } catch (err) {
-        // Invalid token — treat as an anonymous scan
-      }
+      // Plain text QR — it is still attributed to the signed-in account.
     }
 
     // Super admin (control account) bypasses every check silently. Admin QRs (type A)
@@ -146,18 +131,6 @@ router.post('/', async (req, res) => {
       || Control.getSlotKey(settings, info, false);
     const existing = await Scan.findByQrAndSlot(qrValue, scannedBy, timeSlot, scanDate);
     if (existing) {
-      if (scannedBy === 'anonymous') {
-        return res.json({
-          _id: existing._id,
-          qrValue: existing.qrValue,
-          timeSlot: existing.timeSlot,
-          scannedAt: existing.scannedAt,
-          scannedBy: existing.scannedBy,
-          admin: isAdminQr,
-          repeat: true,
-          warning: warning,
-        });
-      }
       return res.status(409).json({
         message: `Already scanned in ${timeSlot} today`,
         admin: isAdminQr,
@@ -165,7 +138,7 @@ router.post('/', async (req, res) => {
         warning: warning,
       });
     }
-    const scan = await Scan.create({ qrValue, scannedBy, scanDate, timeSlot });
+    const scan = await Scan.create({ qrValue, scannedBy, scannedByName, scanDate, timeSlot });
 
     const QR_APP_API = process.env.QR_APP_API_URL;
     if (QR_APP_API) {
@@ -174,7 +147,7 @@ router.post('/', async (req, res) => {
       fetch(`${QR_APP_API}/api/scans`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ qrValue, scannedBy, timeSlot, scannedAt: scan.scannedAt }),
+        body: JSON.stringify({ qrValue, scannedBy, scannedByName, timeSlot, scannedAt: scan.scannedAt }),
         signal: controller.signal,
       }).then(r => {
         if (!r.ok) console.error('QR App sync failed:', r.status, r.statusText);
@@ -190,6 +163,7 @@ router.post('/', async (req, res) => {
       timeSlot: scan.timeSlot,
       scannedAt: scan.scannedAt,
       scannedBy: scan.scannedBy,
+      scannedByName: scan.scannedByName,
       admin: isAdminQr,
       repeat: false,
       warning: warning,
@@ -280,8 +254,11 @@ router.get('/export', auth, async (req, res) => {
     const { scans } = await Scan.findAll({ page: 1, limit: 100000 });
 
     if (format === 'csv') {
-      const header = 'QR Value,Time Slot,Scanned At\n';
-      const rows = scans.map(s => `"${s.qrValue}","${s.timeSlot}","${new Date(s.scannedAt).toISOString()}"`).join('\n');
+      const header = 'QR Value,Time Slot,Scanned At,Scanned By\n';
+      const rows = scans.map(s => {
+        const scanner = String(s.scannedByName || s.scannedBy || 'anonymous').replace(/"/g, '""');
+        return `"${s.qrValue}","${s.timeSlot}","${new Date(s.scannedAt).toISOString()}","${scanner}"`;
+      }).join('\n');
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', 'attachment; filename=scans.csv');
       return res.send(header + rows);
