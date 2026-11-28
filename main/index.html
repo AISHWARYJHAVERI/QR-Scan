@@ -830,10 +830,11 @@
         currentUser = user;
         if (user) {
             setGateMode(false);
-            loginBtn.style.display = 'none';
+            loginBtn.style.display = 'flex';
             loggedInInfo.style.display = 'flex';
             authUserName.textContent = user.isAdmin ? `${user.username} (Admin)` : user.username;
-            document.querySelector('.menu-item[data-target="dashboard-section"]').style.display = 'none';
+            // Scanner stays reachable as the first entry after login.
+            document.querySelector('.menu-item[data-target="dashboard-section"]').style.display = 'flex';
             document.querySelector('.menu-item[data-target="about-section"]').style.display = 'none';
             document.querySelector('.menu-item[data-target="features-section"]').style.display = 'none';
             document.querySelector('.menu-item[data-target="solutions-section"]').style.display = 'none';
@@ -962,6 +963,7 @@
         loginSubmitBtn.disabled = true;
         loginSubmitBtn.textContent = 'Logging in...';
         loginError.classList.remove('active');
+        const wasGate = loginModal.classList.contains('gate-mode');
         try {
             const data = await apiCall('/auth/login', {
                 method: 'POST',
@@ -977,9 +979,16 @@
                 return;
             }
             showToast(`Welcome back, ${data.user.username}!`, 'success');
-            if (scanner) scanner.stop();
-            navigateToSection('analytics-section');
-            loadAnalytics();
+            if (wasGate) {
+                // First entry is always the camera scanner.
+                navigateToSection('dashboard-section');
+                startCamera();
+            } else {
+                // Signing in again from inside the app opens the admin side.
+                stopScannerIfRunning();
+                navigateToSection('admin-section');
+                loadAdminPanel();
+            }
         } catch (err) {
             const msg = err.error || err.message || 'Cannot reach server. Is the backend running on port 3000?';
             console.error('❌ Login error:', err);
@@ -1038,9 +1047,8 @@
             setAuth(data.token, data.user);
             hideLoginModal();
             showToast(`Welcome, ${data.user.username}!`, 'success');
-            if (scanner) scanner.stop();
-            navigateToSection('analytics-section');
-            loadAnalytics();
+            navigateToSection('dashboard-section');
+            startCamera();
         } catch (err) {
             const msg = err.error || err.message || 'Registration failed';
             console.error('❌ Register error:', err);
