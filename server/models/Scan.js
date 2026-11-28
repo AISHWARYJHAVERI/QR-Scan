@@ -114,8 +114,14 @@ const Scan = {
 
   async deleteAll() {
     const scans = await getCollection();
-    const result = await scans.deleteMany({});
-    return result.deletedCount;
+    try {
+      const result = await scans.deleteMany({});
+      return result.deletedCount;
+    } catch (err) {
+      // An empty database may not have the collection yet — treat it as already clear.
+      if (/ns not found|does not exist/i.test(err.message)) return 0;
+      throw err;
+    }
   },
 
   async getAnalytics(scannedBy) {
