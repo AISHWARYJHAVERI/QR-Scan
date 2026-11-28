@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const middleware = require('../middleware/auth');
 const { Scan } = require('../models/Scan');
 const Control = require('../models/Control');
+const { getMergedScans, getMergedAnalytics } = require('../utils/mergedScans');
 
 const router = express.Router();
 const auth = middleware.auth;
@@ -180,11 +181,12 @@ router.get('/dashboard', auth, async (req, res) => {
     const limit = parseInt(req.query.limit) || 10;
     const slot = req.query.slot || 'all';
     const q = req.query.q || '';
-    const [stats, scansData] = await Promise.all([
-      Scan.getGlobalAnalytics(),
-      Scan.findAll({ page, limit, slot, q }),
-    ]);
-    return res.json({ stats, scans: scansData.scans, total: scansData.total, page: scansData.page, totalPages: scansData.totalPages });
+    const allScans = await getMergedScans({ slot, q });
+    const stats = getMergedAnalytics(allScans);
+    const total = allScans.length;
+    const totalPages = Math.ceil(total / limit) || 1;
+    const scans = allScans.slice((page - 1) * limit, page * limit);
+    return res.json({ stats, scans, total, page, totalPages });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -197,8 +199,11 @@ router.get('/', auth, async (req, res) => {
     const limit = parseInt(req.query.limit) || 10;
     const slot = req.query.slot || 'all';
     const q = req.query.q || '';
-    const result = await Scan.findAll({ page, limit, slot, q });
-    return res.json(result);
+    const allScans = await getMergedScans({ slot, q });
+    const total = allScans.length;
+    const totalPages = Math.ceil(total / limit) || 1;
+    const scans = allScans.slice((page - 1) * limit, page * limit);
+    return res.json({ scans, total, page, totalPages, limit });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -207,7 +212,7 @@ router.get('/', auth, async (req, res) => {
 // GET /scans/analytics — global stats
 router.get('/analytics', auth, async (req, res) => {
   try {
-    const analytics = await Scan.getGlobalAnalytics();
+    const analytics = getMergedAnalytics(await getMergedScans());
     return res.json(analytics);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -251,7 +256,7 @@ router.delete('/all/clear', auth, requireAdmin, async (req, res) => {
 router.get('/export', auth, async (req, res) => {
   try {
     const format = req.query.format || 'json';
-    const { scans } = await Scan.findAll({ page: 1, limit: 100000 });
+    const scans = await getMergedScans();
 
     if (format === 'csv') {
       const header = 'QR Value,Time Slot,Scanned At,Scanned By\n';
