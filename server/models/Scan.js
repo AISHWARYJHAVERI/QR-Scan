@@ -14,7 +14,13 @@ const isLegacyUniqueKey = (key) => {
 };
 
 async function ensureIndexes(scans) {
-  const indexes = await scans.indexes();
+  let indexes = [];
+  try {
+    indexes = await scans.indexes();
+  } catch (err) {
+    // A fresh database has no collection yet; createIndex below will create it.
+    if (!/ns not found|does not exist/i.test(err.message)) throw err;
+  }
   const legacy = indexes.find(idx => isLegacyUniqueKey(idx.key));
   if (legacy && legacy.name) {
     try {
