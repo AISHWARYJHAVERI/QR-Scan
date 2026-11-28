@@ -1932,11 +1932,11 @@ select option {
 .scan-feedback.is-error .scan-feedback-cross { display: block; }
 
 .scan-feedback.is-visible .scan-feedback-badge {
-  animation: scanFeedbackPop 700ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation: scanFeedbackPop 1200ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
 .scan-feedback.is-visible .scan-feedback-icon path {
-  animation: scanFeedbackDraw 360ms ease-out 60ms forwards;
+  animation: scanFeedbackDraw 620ms ease-out 90ms forwards;
 }
 
 @keyframes scanFeedbackPop {
@@ -1957,7 +1957,7 @@ select option {
 
 @media (prefers-reduced-motion: reduce) {
   .scan-feedback.is-visible .scan-feedback-badge {
-    animation: scanFeedbackPlain 700ms linear forwards;
+    animation: scanFeedbackPlain 1200ms linear forwards;
   }
   .scan-feedback.is-visible .scan-feedback-icon path {
     animation: none;
