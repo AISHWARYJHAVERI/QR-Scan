@@ -38,6 +38,12 @@
       padding: 0.65rem 1.1rem;
       font-size: 0.85rem;
     }
+    .control-actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
     .control-stack {
       display: flex;
       flex-direction: column;
@@ -197,9 +203,14 @@
         <span class="gradient-text">Scan Control</span>
       </h1>
       <p>Schedule, credentials and permissions for QR-Scan</p>
-      <a class="btn btn-secondary back-btn" href="/">
-        <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i> Back to QR-Scan app
-      </a>
+      <div class="control-actions">
+        <button class="btn btn-primary back-btn" id="open-scanner-btn">
+          <i data-lucide="scan-line" style="width: 16px; height: 16px;"></i> Scan
+        </button>
+        <a class="btn btn-secondary back-btn" href="/">
+          <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i> Back to QR-Scan app
+        </a>
+      </div>
     </header>
 
     <div id="toast-container" class="toast-container"></div>
@@ -465,6 +476,16 @@
       } catch (err) {
         showToast(err.error || 'Failed to save permissions', 'error');
       }
+    });
+
+    // Super-admin handoff: open the QR-Scan camera already signed in as this account.
+    $('open-scanner-btn').addEventListener('click', () => {
+      if (!token()) {
+        window.location.href = '/';
+        return;
+      }
+      sessionStorage.setItem('qr_scan_handoff', '1');
+      window.location.href = '/';
     });
 
     load();

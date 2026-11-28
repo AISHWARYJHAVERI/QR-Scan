@@ -889,10 +889,34 @@
     };
 
     const checkAuth = async () => {
-        // Strict front gate: every site open starts at login, regardless of a saved token.
-        localStorage.removeItem('qr_scanner_token');
-        clearAuth();
-        return false;
+        // Every site open starts at the login gate. The only exception is the explicit
+        // Scan handoff from the super-admin control page.
+        const handoff = sessionStorage.getItem('qr_scan_handoff') === '1';
+        sessionStorage.removeItem('qr_scan_handoff');
+        if (!handoff) {
+            localStorage.removeItem('qr_scanner_token');
+            clearAuth();
+            return false;
+        }
+        const token = getToken();
+        if (!token) {
+            clearAuth();
+            return false;
+        }
+        try {
+            const res = await fetch(`${API_BASE}/auth/me`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (!res.ok) throw new Error('Invalid token');
+            const data = await res.json();
+            setAuth(token, data.user);
+            navigateToSection('dashboard-section');
+            startCamera();
+            return true;
+        } catch {
+            clearAuth();
+            return false;
+        }
     };
 
     // ===== Toast Notifications =====

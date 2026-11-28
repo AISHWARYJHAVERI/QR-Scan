@@ -3,7 +3,6 @@ const bcrypt = require('bcryptjs');
 const middleware = require('../middleware/auth');
 const User = require('../models/User');
 const { Scan } = require('../models/Scan');
-const { getMergedScans, getMergedAnalytics } = require('../utils/mergedScans');
 
 const router = express.Router();
 const auth = middleware.auth;
@@ -115,7 +114,7 @@ router.post('/users', auth, requireAdmin, async (req, res) => {
 router.get('/stats', auth, requireAdmin, async (req, res) => {
   try {
     const users = await User.findAll();
-    const analytics = getMergedAnalytics(await getMergedScans());
+    const analytics = await Scan.getGlobalAnalytics();
     res.json({
       totalUsers: users.length,
       totalScans: analytics.total,
