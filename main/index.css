@@ -2056,9 +2056,24 @@ select option {
   }
 }
 
-/* ===== Front login gate: same auth card, shown full-screen ===== */
+/* ===== Front login gate: solid standalone page, same card style as the app ===== */
+body.gate-active {
+  background: var(--bg-dark);
+  background-image: none;
+  overflow: hidden;
+}
+body.gate-active #molten-bg-container,
+body.gate-active .menu-overlay,
+body.gate-active .container,
+body.gate-active .toast-container,
+body.gate-active .scan-feedback {
+  display: none !important;
+}
 .modal-overlay.gate-mode {
   z-index: 5000;
+  background: var(--bg-dark);
+  opacity: 1;
+  transition: none;
 }
 .modal-overlay.gate-mode .close-modal {
   display: none !important;

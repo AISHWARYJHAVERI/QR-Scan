@@ -811,6 +811,7 @@
     // The front gate is the exact same auth card as the in-app login, shown full-screen.
     const setGateMode = (active) => {
         const closeBtn = document.getElementById('close-login-modal');
+        document.body.classList.toggle('gate-active', active);
         if (active) {
             loginModal.classList.add('gate-mode', 'active');
             if (closeBtn) closeBtn.style.display = 'none';
