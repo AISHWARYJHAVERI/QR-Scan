@@ -50,8 +50,8 @@
                     <span id="login-error-text"></span>
                 </div>
                 <div class="form-group">
-                    <label for="login-email">Username or Email</label>
-                    <input id="login-email" type="text" placeholder="Username or email" required autocomplete="username">
+                    <label for="login-email">Username or Mobile</label>
+                    <input id="login-email" type="text" placeholder="Username or mobile number" required autocomplete="username">
                 </div>
                 <div class="form-group">
                     <label for="login-password">Password</label>
@@ -75,12 +75,8 @@
                     <span id="register-error-text"></span>
                 </div>
                 <div class="form-group">
-                    <label for="register-username">Username</label>
-                    <input id="register-username" type="text" placeholder="Choose a username" required>
-                </div>
-                <div class="form-group">
-                    <label for="register-email">Email</label>
-                    <input id="register-email" type="email" placeholder="your@email.com" required>
+                    <label for="register-mobile">Mobile Number</label>
+                    <input id="register-mobile" type="tel" inputmode="numeric" pattern="[0-9]{10,15}" maxlength="15" placeholder="10-digit mobile number" required autocomplete="tel">
                 </div>
                 <div class="form-group">
                     <label for="register-password">Password</label>
@@ -619,7 +615,7 @@
                 <thead>
                     <tr>
                         <th>Username</th>
-                        <th>Email</th>
+                        <th>Mobile / Email</th>
                         <th>Registered</th>
                         <th>Scans</th>
                         <th>Admin</th>
@@ -646,12 +642,8 @@
                 <span id="admin-create-error-text"></span>
             </div>
             <div class="form-group">
-                <label for="admin-create-username">Username</label>
-                <input id="admin-create-username" type="text" placeholder="Choose a username" required>
-            </div>
-            <div class="form-group">
-                <label for="admin-create-email">Email</label>
-                <input id="admin-create-email" type="email" placeholder="admin@email.com" required>
+                <label for="admin-create-mobile">Mobile Number</label>
+                <input id="admin-create-mobile" type="tel" inputmode="numeric" pattern="[0-9]{10,15}" maxlength="15" placeholder="10-digit mobile number" required autocomplete="tel">
             </div>
             <div class="form-group">
                 <label for="admin-create-password">Password</label>
@@ -1063,8 +1055,7 @@
             const data = await apiCall('/auth/register', {
                 method: 'POST',
                 body: JSON.stringify({
-                    username: document.getElementById('register-username').value,
-                    email: document.getElementById('register-email').value,
+                    mobile: document.getElementById('register-mobile').value.trim(),
                     password,
                 }),
             });
@@ -2028,7 +2019,7 @@
                     }
                     return `<tr>
                         <td>${escapeHtml(u.username)}</td>
-                        <td>${escapeHtml(u.email)}</td>
+                        <td>${escapeHtml(u.mobile || u.email || '-')}</td>
                         <td>${date}</td>
                         <td>${u.scanCount}</td>
                         <td>${adminCell}</td>
@@ -2104,8 +2095,7 @@
             await apiCall('/admin/users', {
                 method: 'POST',
                 body: JSON.stringify({
-                    username: document.getElementById('admin-create-username').value,
-                    email: document.getElementById('admin-create-email').value,
+                    mobile: document.getElementById('admin-create-mobile').value.trim(),
                     password: document.getElementById('admin-create-password').value,
                 }),
             });

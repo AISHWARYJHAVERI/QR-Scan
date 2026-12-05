@@ -7,30 +7,37 @@ const auth = require('../middleware/auth');
 
 const router = express.Router();
 
+const MOBILE_PATTERN = /^\d{10,15}$/;
+
 router.post('/register', async (req, res) => {
   try {
-    const { username, email, password } = req.body;
-    if (!username || !email || !password) {
-      return res.status(400).json({ error: 'Username, email, and password required' });
+    const mobile = String(req.body.mobile || '').replace(/\s+/g, '');
+    const password = req.body.password;
+    if (!mobile || !password) {
+      return res.status(400).json({ error: 'Mobile number and password required' });
     }
-    if (await User.findByEmail(email)) {
-      return res.status(409).json({ error: 'Email already registered' });
+    if (!MOBILE_PATTERN.test(mobile)) {
+      return res.status(400).json({ error: 'Enter a valid mobile number (10–15 digits)' });
     }
-    if (await User.findByUsername(username)) {
-      return res.status(409).json({ error: 'Username already registered' });
+    if (await User.findByMobile(mobile)) {
+      return res.status(409).json({ error: 'Mobile number already registered' });
+    }
+    if (await User.findByUsername(mobile)) {
+      return res.status(409).json({ error: 'Mobile number already registered' });
     }
     // Only two self-registrations are allowed (Aishwary and admin-created accounts excluded).
     if (await User.countSelfRegistered() >= 2) {
       return res.status(403).json({ error: 'Registration is closed', code: 'REGISTRATION_CLOSED' });
     }
     const hashed = await bcrypt.hash(password, 10);
-    const user = await User.create({ username, email, password: hashed, isAdmin: true });
+    const user = await User.create({ mobile, password: hashed, isAdmin: true });
     const token = jwt.sign({ userId: user._id.toString() }, process.env.JWT_SECRET, { expiresIn: '7d' });
     res.status(201).json({
       token,
       user: {
         id: user._id,
         username: user.username,
+        mobile: user.mobile,
         email: user.email,
         displayName: user.username,
         isAdmin: !!user.isAdmin,
@@ -43,10 +50,10 @@ router.post('/register', async (req, res) => {
 
 router.post('/login', async (req, res) => {
   try {
-    const identifier = String(req.body.email || req.body.username || '').trim();
+    const identifier = String(req.body.mobile || req.body.email || req.body.username || '').trim();
     const password = req.body.password;
     if (!identifier || !password) {
-      return res.status(400).json({ error: 'Username/email and password required' });
+      return res.status(400).json({ error: 'Username/mobile and password required' });
     }
 
     // Two privileged logins share the username. The super-admin password always goes
@@ -68,7 +75,9 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    const user = await User.findByEmail(identifier) || await User.findByUsername(identifier);
+    const user = await User.findByMobile(identifier)
+      || await User.findByEmail(identifier)
+      || await User.findByUsername(identifier);
     if (!user) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
@@ -84,6 +93,7 @@ router.post('/login', async (req, res) => {
       user: {
         id: user._id,
         username: user.username,
+        mobile: user.mobile,
         email: user.email,
         displayName: user.username,
         isAdmin: !!user.isAdmin,

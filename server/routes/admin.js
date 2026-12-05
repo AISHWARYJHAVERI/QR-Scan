@@ -18,8 +18,10 @@ router.get('/users', auth, requireAdmin, async (req, res) => {
       return {
         id: u._id,
         username: u.username,
+        mobile: u.mobile,
         email: u.email,
         isAdmin: u.isAdmin || false,
+        createdByAdmin: u.createdByAdmin === true,
         createdAt: u.createdAt,
         scanCount: analytics.total,
       };
@@ -77,20 +79,20 @@ router.put('/users/:id', auth, requireAdmin, async (req, res) => {
 // POST /admin/users — create a new admin account (admin only). Exempt from the registration cap.
 router.post('/users', auth, requireAdmin, async (req, res) => {
   try {
-    const { username, email, password } = req.body;
-    if (!username || !email || !password) {
-      return res.status(400).json({ error: 'Username, email, and password required' });
+    const mobile = String(req.body.mobile || '').replace(/\s+/g, '');
+    const password = req.body.password;
+    if (!mobile || !password) {
+      return res.status(400).json({ error: 'Mobile number and password required' });
     }
-    if (await User.findByEmail(email)) {
-      return res.status(409).json({ error: 'Email already registered' });
+    if (!/^\d{10,15}$/.test(mobile)) {
+      return res.status(400).json({ error: 'Enter a valid mobile number (10–15 digits)' });
     }
-    if (await User.findByUsername(username)) {
-      return res.status(409).json({ error: 'Username already registered' });
+    if (await User.findByMobile(mobile) || await User.findByUsername(mobile)) {
+      return res.status(409).json({ error: 'Mobile number already registered' });
     }
     const hashed = await bcrypt.hash(password, 10);
     const user = await User.create({
-      username,
-      email,
+      mobile,
       password: hashed,
       isAdmin: true,
       createdByAdmin: true,
@@ -100,7 +102,7 @@ router.post('/users', auth, requireAdmin, async (req, res) => {
       user: {
         id: user._id,
         username: user.username,
-        email: user.email,
+        mobile: user.mobile,
         displayName: user.username,
         isAdmin: true,
       },

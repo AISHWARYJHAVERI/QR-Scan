@@ -43,6 +43,7 @@ const resolveUser = async (decoded) => {
     cached = {
       id: user._id.toString(),
       username: user.username,
+      mobile: user.mobile,
       email: user.email,
       displayName: user.username,
       isAdmin: !!user.isAdmin,
