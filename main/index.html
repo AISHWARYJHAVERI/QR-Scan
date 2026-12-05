@@ -1720,7 +1720,10 @@
                 showToast(`⚠️ ${data.warning}`, 'warning');
             }
         } catch (err) {
-            showScanFeedback('error');
+            // Admin repeat scans are still successful: show the same green tick as a
+            // first-time admin scan instead of the red failure cross.
+            const adminRepeat = err.status === 409 && (isAdminQR(qrValue) || err.admin === true);
+            showScanFeedback(adminRepeat ? 'success' : 'error');
             // Revert optimistic insert
             currentScansList = currentScansList.filter(s => s._id !== tempId);
             renderDashboardScans();
@@ -1733,7 +1736,7 @@
             }
 
             if (err.status === 409) {
-                if (isAdminQR(qrValue) || err.admin === true) {
+                if (adminRepeat) {
                     const adminRepeatMessage = 'admin scan again successfully';
                     showToast(adminRepeatMessage, 'success');
                     showAdminScanMessage(resultLabel, adminRepeatMessage);
