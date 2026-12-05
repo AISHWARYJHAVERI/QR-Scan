@@ -113,17 +113,16 @@ router.get('/me', auth, async (req, res) => {
 
 router.put('/change-password', auth, async (req, res) => {
   try {
-    const { currentPassword, newPassword } = req.body;
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({ error: 'Current password and new password required' });
+    const { newPassword } = req.body;
+    if (!newPassword) {
+      return res.status(400).json({ error: 'New password required' });
     }
     if (newPassword.length < 6) {
       return res.status(400).json({ error: 'New password must be at least 6 characters' });
     }
     const user = await User.findById(req.user.id);
-    const match = await bcrypt.compare(currentPassword, user.password);
-    if (!match) {
-      return res.status(401).json({ error: 'Current password is incorrect' });
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
     }
     const hashed = await bcrypt.hash(newPassword, 10);
     const { getDb } = require('../models/db');

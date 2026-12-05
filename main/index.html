@@ -114,19 +114,19 @@
                 <span id="change-password-error-text"></span>
             </div>
             <div class="form-group">
-                <label for="change-current-password">Current Password</label>
+                <label for="change-new-password">New Password</label>
                 <div class="password-wrapper">
-                    <input id="change-current-password" type="password" placeholder="Enter current password" required>
-                    <button type="button" class="password-toggle" data-target="change-current-password" tabindex="-1" aria-label="Show password">
+                    <input id="change-new-password" type="password" placeholder="Enter new password" required>
+                    <button type="button" class="password-toggle" data-target="change-new-password" tabindex="-1" aria-label="Show password">
                         <i data-lucide="eye" class="password-toggle-icon"></i>
                     </button>
                 </div>
             </div>
             <div class="form-group">
-                <label for="change-new-password">New Password</label>
+                <label for="change-confirm-password">Confirm New Password</label>
                 <div class="password-wrapper">
-                    <input id="change-new-password" type="password" placeholder="Enter new password" required>
-                    <button type="button" class="password-toggle" data-target="change-new-password" tabindex="-1" aria-label="Show password">
+                    <input id="change-confirm-password" type="password" placeholder="Repeat new password" required>
+                    <button type="button" class="password-toggle" data-target="change-confirm-password" tabindex="-1" aria-label="Show password">
                         <i data-lucide="eye" class="password-toggle-icon"></i>
                     </button>
                 </div>
@@ -2166,13 +2166,19 @@
         changePasswordSubmitBtn.disabled = true;
         changePasswordSubmitBtn.textContent = 'Changing...';
         changePasswordError.classList.remove('active');
+        const newPassword = document.getElementById('change-new-password').value;
+        const confirmPassword = document.getElementById('change-confirm-password').value;
+        if (newPassword !== confirmPassword) {
+            changePasswordErrorText.textContent = 'Passwords do not match';
+            changePasswordError.classList.add('active');
+            changePasswordSubmitBtn.disabled = false;
+            changePasswordSubmitBtn.textContent = 'Change Password';
+            return;
+        }
         try {
             await apiCall('/auth/change-password', {
                 method: 'PUT',
-                body: JSON.stringify({
-                    currentPassword: document.getElementById('change-current-password').value,
-                    newPassword: document.getElementById('change-new-password').value,
-                }),
+                body: JSON.stringify({ newPassword }),
             });
             changePasswordModal.classList.remove('active');
             showToast('Password changed successfully', 'success');
