@@ -149,6 +149,18 @@
     </div>
 </div>
 
+<!-- ===== Big Scan Message Popup ===== -->
+<div class="modal-overlay" id="scan-message-modal">
+    <div class="modal-card scan-message-card" role="dialog" aria-modal="true" aria-labelledby="scan-message-title">
+        <div class="scan-message-icon" id="scan-message-icon">
+            <i data-lucide="shield-check" style="width: 34px; height: 34px;"></i>
+        </div>
+        <h2 class="scan-message-title" id="scan-message-title">Scan successful</h2>
+        <p class="scan-message-body" id="scan-message-body"></p>
+        <button class="btn btn-primary scan-message-ok" id="scan-message-ok" type="button">OK</button>
+    </div>
+</div>
+
 <div class="container">
     <!-- Header Section -->
     <header>
@@ -1520,12 +1532,53 @@
         }
     }
 
+    // Super Admin QRs are type S.
+    function isSuperAdminQR(text) {
+        try {
+            const d = JSON.parse(text);
+            return d.app === 'QRAPP' && d.type === 'S';
+        } catch(e) {
+            return false;
+        }
+    }
+
     function showAdminScanMessage(label, message) {
         if (!label) return;
         label.classList.remove('window-error');
         label.textContent = message;
         label.style.color = 'var(--green)';
         clearTimeout(label.highlightTimeout);
+    }
+
+    // Big centered popup for important scan messages (Super Admin / Admin).
+    const scanMessageModal = document.getElementById('scan-message-modal');
+    const scanMessageTitle = document.getElementById('scan-message-title');
+    const scanMessageBody = document.getElementById('scan-message-body');
+    const scanMessageIcon = document.getElementById('scan-message-icon');
+    const scanMessageOk = document.getElementById('scan-message-ok');
+
+    function showScanMessagePopup({ title, message, tone = 'success' }) {
+        if (!scanMessageModal) return;
+        scanMessageTitle.textContent = title;
+        scanMessageBody.textContent = message;
+        scanMessageModal.classList.toggle('is-error', tone === 'error');
+        scanMessageModal.classList.toggle('is-success', tone !== 'error');
+        scanMessageIcon.innerHTML = tone === 'error'
+            ? '<i data-lucide="shield-x" style="width: 34px; height: 34px;"></i>'
+            : '<i data-lucide="shield-check" style="width: 34px; height: 34px;"></i>';
+        lucide.createIcons();
+        scanMessageModal.classList.add('active');
+    }
+
+    function hideScanMessagePopup() {
+        if (scanMessageModal) scanMessageModal.classList.remove('active');
+    }
+
+    if (scanMessageOk) scanMessageOk.addEventListener('click', hideScanMessagePopup);
+    if (scanMessageModal) {
+        scanMessageModal.addEventListener('click', (e) => {
+            if (e.target === scanMessageModal) hideScanMessagePopup();
+        });
     }
 
     function setResult(label, result, container, accentBar) {
@@ -1701,10 +1754,21 @@
             try { const d = JSON.parse(qrValue); if (d.name) scannedName = d.name; } catch(e) {}
             const nameTag = scannedName ? ` ${scannedName}` : '';
             const baseMessage = `✓${nameTag} scanned in ${slotIcon[data.timeSlot] || ''} ${data.timeSlot}!`;
-            const adminScan = isAdminQR(qrValue) || data.admin === true;
+            const superScan = isSuperAdminQR(qrValue) || data.super === true;
+            const adminScan = !superScan && (isAdminQR(qrValue) || data.admin === true);
             showScanFeedback('success');
 
-            if (adminScan && data.repeat === true) {
+            if (superScan) {
+                const superMessage = data.repeat === true
+                    ? 'Super Admin QR scanned again successfully'
+                    : `Super Admin QR scanned successfully${nameTag ? ` — ${scannedName}` : ''}`;
+                showToast(superMessage, 'success');
+                showAdminScanMessage(resultLabel, superMessage);
+                showScanMessagePopup({
+                    title: data.repeat === true ? 'Super Admin Scanned Again' : 'Super Admin Scanned',
+                    message: superMessage,
+                });
+            } else if (adminScan && data.repeat === true) {
                 const adminRepeatMessage = 'admin scan again successfully';
                 showToast(adminRepeatMessage, 'success');
                 showAdminScanMessage(resultLabel, adminRepeatMessage);
@@ -1720,10 +1784,10 @@
                 showToast(`⚠️ ${data.warning}`, 'warning');
             }
         } catch (err) {
-            // Admin repeat scans are still successful: show the same green tick as a
-            // first-time admin scan instead of the red failure cross.
-            const adminRepeat = err.status === 409 && (isAdminQR(qrValue) || err.admin === true);
-            showScanFeedback(adminRepeat ? 'success' : 'error');
+            // Admin/super-admin repeat scans are still successful: show green tick.
+            const superRepeat = err.status === 409 && (isSuperAdminQR(qrValue) || err.super === true);
+            const adminRepeat = !superRepeat && err.status === 409 && (isAdminQR(qrValue) || err.admin === true);
+            showScanFeedback((adminRepeat || superRepeat) ? 'success' : 'error');
             // Revert optimistic insert
             currentScansList = currentScansList.filter(s => s._id !== tempId);
             renderDashboardScans();
@@ -1736,7 +1800,20 @@
             }
 
             if (err.status === 409) {
-                if (adminRepeat) {
+                if (superRepeat) {
+                    let scannedName = null;
+                    try { const d = JSON.parse(qrValue); if (d.name) scannedName = d.name; } catch(e) {}
+                    const superMessage = 'Super Admin QR scanned again successfully';
+                    showToast(superMessage, 'success');
+                    showAdminScanMessage(resultLabel, superMessage);
+                    showScanMessagePopup({
+                        title: 'Super Admin Scanned Again',
+                        message: scannedName ? `${superMessage} — ${scannedName}` : superMessage,
+                    });
+                    if (err.warning) {
+                        showToast(`⚠️ ${err.warning}`, 'warning');
+                    }
+                } else if (adminRepeat) {
                     const adminRepeatMessage = 'admin scan again successfully';
                     showToast(adminRepeatMessage, 'success');
                     showAdminScanMessage(resultLabel, adminRepeatMessage);

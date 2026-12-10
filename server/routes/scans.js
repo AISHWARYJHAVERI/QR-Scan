@@ -134,6 +134,7 @@ router.post('/', auth, async (req, res) => {
       return res.status(409).json({
         message: `Already scanned in ${timeSlot} today`,
         admin: isAdminQr,
+        super: isSuperQr,
         repeat: true,
         warning: warning,
       });
@@ -165,6 +166,7 @@ router.post('/', auth, async (req, res) => {
       scannedBy: scan.scannedBy,
       scannedByName: scan.scannedByName,
       admin: isAdminQr,
+      super: isSuperQr,
       repeat: false,
       warning: warning,
     });

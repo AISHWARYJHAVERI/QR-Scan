@@ -25,6 +25,58 @@
   color: var(--error) !important;
 }
 
+/* ===== Big scan message popup ===== */
+.scan-message-card {
+  max-width: 520px;
+  padding: 2rem 2rem 1.5rem;
+  text-align: center;
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(34, 197, 94, 0.12), 0 0 60px rgba(34, 197, 94, 0.12);
+}
+#scan-message-modal.is-error .scan-message-card {
+  border-color: rgba(239, 68, 68, 0.3);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(239, 68, 68, 0.12), 0 0 60px rgba(239, 68, 68, 0.1);
+}
+.scan-message-icon {
+  width: 74px;
+  height: 74px;
+  margin: 0 auto 1rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: var(--green);
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  box-shadow: 0 0 0 8px rgba(34, 197, 94, 0.06);
+}
+#scan-message-modal.is-error .scan-message-icon {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.28);
+  box-shadow: 0 0 0 8px rgba(239, 68, 68, 0.06);
+}
+.scan-message-title {
+  font-size: 1.7rem;
+  line-height: 1.15;
+  margin: 0 0 0.65rem;
+  color: #f8fafc;
+}
+.scan-message-body {
+  color: #cbd5e1;
+  font-size: 1rem;
+  line-height: 1.6;
+  margin: 0 0 1.35rem;
+  word-break: break-word;
+}
+.scan-message-ok {
+  min-width: 140px;
+  justify-content: center;
+}
+@media (max-width: 640px) {
+  .scan-message-card { padding: 1.5rem 1.25rem 1.25rem; }
+  .scan-message-title { font-size: 1.4rem; }
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
