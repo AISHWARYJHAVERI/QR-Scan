@@ -9,10 +9,10 @@ const ROLE_HASHES = { super: SUPER_HASH, admin: ADMIN_HASH };
 const TIMEZONE = 'Asia/Kolkata';
 
 const DEFAULT_SLOTS = [
-  { key: 'morning', label: 'Morning', start: '09:00', end: '12:00', enabled: true },
-  { key: 'afternoon', label: 'Afternoon', start: '13:00', end: '16:00', enabled: true },
-  { key: 'evening', label: 'Evening', start: '17:00', end: '20:00', enabled: true },
-  { key: 'night', label: 'Night', start: '21:00', end: '23:00', enabled: true },
+  { key: 'morning', label: 'Breakfast', start: '07:30', end: '10:00', enabled: true },
+  { key: 'afternoon', label: 'Lunch', start: '12:00', end: '15:00', enabled: true },
+  { key: 'evening', label: 'Evening Snacks', start: '17:00', end: '18:00', enabled: true },
+  { key: 'night', label: 'Dinner', start: '19:00', end: '22:00', enabled: true },
 ];
 
 const DEFAULT_EVENT_DATES = ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
@@ -105,17 +105,9 @@ function buildDateRange(start, end) {
 function normalizeSettings(doc) {
   const base = { ...DEFAULT_SETTINGS, ...(doc || {}) };
 
-  const incomingSlots = Array.isArray(base.slots) ? base.slots : [];
-  base.slots = DEFAULT_SLOTS.map((def) => {
-    const found = incomingSlots.find(s => s && s.key === def.key) || {};
-    return {
-      key: def.key,
-      label: def.label,
-      start: toMinutes(found.start) !== null ? found.start : def.start,
-      end: toMinutes(found.end) !== null ? found.end : def.end,
-      enabled: typeof found.enabled === 'boolean' ? found.enabled : def.enabled,
-    };
-  });
+  // Permanent slot definitions (keys stay morning/afternoon/evening/night for
+  // compatibility; labels/times are the final schedule).
+  base.slots = DEFAULT_SLOTS.map((def) => ({ ...def }));
 
   let dates = Array.isArray(base.eventDates) ? base.eventDates.filter(isDate).slice(0, 4) : [];
   if (dates.length === 0) {
@@ -268,9 +260,14 @@ const getSlotKey = (settings, info = getTimeInfo(), respectEnabled = true) => {
   if (respectEnabled) return null;
   // Fallback for bypasses outside every configured window.
   const minutes = info.minutes;
-  if (minutes >= 9 * 60 && minutes < 13 * 60) return 'morning';
-  if (minutes >= 13 * 60 && minutes < 17 * 60) return 'afternoon';
-  if (minutes >= 17 * 60 && minutes < 21 * 60) return 'evening';
+  if (minutes >= 7 * 60 + 30 && minutes < 10 * 60) return 'morning';      // Breakfast
+  if (minutes >= 12 * 60 && minutes < 15 * 60) return 'afternoon';         // Lunch
+  if (minutes >= 17 * 60 && minutes < 18 * 60) return 'evening';           // Evening Snacks
+  if (minutes >= 19 * 60 && minutes < 22 * 60) return 'night';             // Dinner
+  // Outside the named windows: pick the nearest configured slot key.
+  if (minutes < 12 * 60) return 'morning';
+  if (minutes < 17 * 60) return 'afternoon';
+  if (minutes < 19 * 60) return 'evening';
   return 'night';
 };
 

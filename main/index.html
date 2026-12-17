@@ -522,10 +522,10 @@
             <div class="analytics-filters">
                 <select class="filter-select" id="slot-filter">
                     <option value="all">All Time Slots</option>
-                    <option value="morning">🌅 Morning</option>
-                    <option value="afternoon">☀️ Afternoon</option>
-                    <option value="evening">🌆 Evening</option>
-                    <option value="night">🌙 Night</option>
+                    <option value="morning">🌅 Breakfast (7:30–10:00 AM)</option>
+                    <option value="afternoon">☀️ Lunch (12:00–3:00 PM)</option>
+                    <option value="evening">🌆 Evening Snacks (5:00–6:00 PM)</option>
+                    <option value="night">🌙 Dinner (7:00–10:00 PM)</option>
                 </select>
                 <input class="filter-input" id="qr-search" type="text" placeholder="Search QR value...">
                 <button class="refresh-btn" id="refresh-analytics">
@@ -542,19 +542,19 @@
             </div>
             <div class="analytics-stat-card">
                 <div class="stat-value" style="color: #facc15;" id="stat-morning">0</div>
-                <div class="stat-label">🌅 Morning</div>
+                <div class="stat-label">🌅 Breakfast (7:30–10:00 AM)</div>
             </div>
             <div class="analytics-stat-card">
                 <div class="stat-value" style="color: #fb923c;" id="stat-afternoon">0</div>
-                <div class="stat-label">☀️ Afternoon</div>
+                <div class="stat-label">☀️ Lunch (12:00–3:00 PM)</div>
             </div>
             <div class="analytics-stat-card">
                 <div class="stat-value" style="color: #c084fc;" id="stat-evening">0</div>
-                <div class="stat-label">🌆 Evening</div>
+                <div class="stat-label">🌆 Evening Snacks (5:00–6:00 PM)</div>
             </div>
             <div class="analytics-stat-card">
                 <div class="stat-value" style="color: #38bdf8;" id="stat-night">0</div>
-                <div class="stat-label">🌙 Night</div>
+                <div class="stat-label">🌙 Dinner (7:00–10:00 PM)</div>
             </div>
             <div class="analytics-stat-card">
                 <div class="stat-value" style="color: var(--cyan);" id="stat-unique">0</div>
@@ -1708,10 +1708,15 @@
     const registerScan = async (qrValue, resultLabel = null) => {
         // Optimistic UI Update: immediately prepend to local scans list and update UI
         const timeSlot = (() => {
-            const hour = new Date().getHours();
-            if (hour >= 6 && hour < 12) return 'morning';
-            if (hour >= 12 && hour < 17) return 'afternoon';
-            if (hour >= 17 && hour < 21) return 'evening';
+            const now = new Date();
+            const minutes = now.getHours() * 60 + now.getMinutes();
+            if (minutes >= 7 * 60 + 30 && minutes < 10 * 60) return 'morning';      // Breakfast
+            if (minutes >= 12 * 60 && minutes < 15 * 60) return 'afternoon';         // Lunch
+            if (minutes >= 17 * 60 && minutes < 18 * 60) return 'evening';           // Evening Snacks
+            if (minutes >= 19 * 60 && minutes < 22 * 60) return 'night';             // Dinner
+            if (minutes < 12 * 60) return 'morning';
+            if (minutes < 17 * 60) return 'afternoon';
+            if (minutes < 19 * 60) return 'evening';
             return 'night';
         })();
         const tempId = 'temp_' + Date.now();
@@ -1755,10 +1760,12 @@
             }
 
             const slotIcon = { morning: '🌅', afternoon: '☀️', evening: '🌆', night: '🌙' };
+            const slotLabel = { morning: 'Breakfast', afternoon: 'Lunch', evening: 'Evening Snacks', night: 'Dinner' };
             let scannedName = null;
             try { const d = JSON.parse(qrValue); if (d.name) scannedName = d.name; } catch(e) {}
             const nameTag = scannedName ? ` ${scannedName}` : '';
-            const baseMessage = `✓${nameTag} scanned in ${slotIcon[data.timeSlot] || ''} ${data.timeSlot}!`;
+            const slotName = slotLabel[data.timeSlot] || data.timeSlot;
+            const baseMessage = `✓${nameTag} scanned in ${slotIcon[data.timeSlot] || ''} ${slotName}!`;
             const superScan = isSuperAdminQR(qrValue) || data.super === true;
             const adminScan = !superScan && (isAdminQR(qrValue) || data.admin === true);
             showScanFeedback('success');
@@ -1827,7 +1834,8 @@
                     }
                 } else {
                     const slotIcon = { morning: '🌅', afternoon: '☀️', evening: '🌆', night: '🌙' };
-                    showToast(`⚠️ Already scanned in ${timeSlot} today!`, 'warning');
+                    const slotLabel = { morning: 'Breakfast', afternoon: 'Lunch', evening: 'Evening Snacks', night: 'Dinner' };
+                    showToast(`⚠️ Already scanned in ${slotLabel[timeSlot] || timeSlot} today!`, 'warning');
                 }
             } else {
                 const msg = err.error || err.message || 'Scan registration failed';
@@ -1940,13 +1948,15 @@
         }
 
         const slotIcons = { morning: '🌅', afternoon: '☀️', evening: '🌆', night: '🌙' };
+        const slotLabels = { morning: 'Breakfast', afternoon: 'Lunch', evening: 'Evening Snacks', night: 'Dinner' };
         tbody.innerHTML = scans.map(s => {
             const id = s._id || s.id;
             const slotClass = `slot-badge slot-${s.timeSlot}`;
+            const slotName = slotLabels[s.timeSlot] || s.timeSlot;
             const time = new Date(s.scannedAt).toLocaleString();
             return `<tr>
                 <td class="qr-cell">${(() => { try { const d = JSON.parse(s.qrValue); return d.name || 'App QR'; } catch(e) { return 'Plain QR'; } })()}</td>
-                <td><span class="${slotClass}">${slotIcons[s.timeSlot] || ''} ${s.timeSlot}</span></td>
+                <td><span class="${slotClass}">${slotIcons[s.timeSlot] || ''} ${slotName}</span></td>
                 <td class="time-cell">${time}</td>
                 <td class="scanned-by-cell">${escapeHtml(s.scannedByName || s.scannedBy || 'anonymous')}</td>
                 <td class="actions-cell">
@@ -2020,8 +2030,12 @@
 
         const newQr = prompt('Edit QR Value:', currentQr);
         if (newQr === null) return;
-        const newSlot = prompt('Edit Time Slot (morning/afternoon/evening/night):', currentSlot);
+        const newSlot = prompt('Edit Time Slot key (morning=Breakfast, afternoon=Lunch, evening=Evening Snacks, night=Dinner):', currentSlot);
         if (newSlot === null) return;
+        if (!['morning', 'afternoon', 'evening', 'night'].includes(newSlot)) {
+            showToast('Invalid slot. Use: morning, afternoon, evening, or night.', 'error');
+            return;
+        }
         const newTimeStr = prompt('Edit Date/Time (YYYY-MM-DD HH:MM):', new Date(currentTime).toISOString().slice(0, 16).replace('T', ' '));
         if (newTimeStr === null) return;
 
