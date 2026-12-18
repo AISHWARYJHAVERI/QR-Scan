@@ -196,7 +196,7 @@ const resolveQrDates = (qr, settings) => {
   return result;
 };
 
-// QR time ranges use "HH:mm-HH:mm" (24-hour, IST), e.g. "09:00-12:00".
+// QR time ranges use "HH:mm-HH:mm" (24-hour, IST), e.g. "07:30-10:00".
 const resolveQrTimes = (qr) => {
   const result = [];
   if (!qr || typeof qr !== 'object' || !Array.isArray(qr.times)) return result;
