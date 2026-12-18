@@ -77,23 +77,7 @@ router.post('/', auth, async (req, res) => {
             scannedDate: info.date,
           });
         }
-        // TEMPORARY: time limits disabled — QR time windows are not enforced.
-        // Restore this block to re-enable QR time-slot validation.
-        // const qrTimes = Control.resolveQrTimes(parsedQr);
-        // if (!qrTimes.length) {
-        //   return res.status(403).json({
-        //     error: 'This QR has no valid time slots.',
-        //     code: 'QR_TIMES_MISSING',
-        //   });
-        // }
-        // if (!Control.isWithinQrTimes(parsedQr, info)) {
-        //   return res.status(403).json({
-        //     error: `This QR is not valid at this time. Allowed times: ${(parsedQr.times || []).map(String).join(', ')} (${Control.timezone}).`,
-        //     code: 'QR_TIME_MISMATCH',
-        //     allowedTimes: parsedQr.times,
-        //     scannedTime: info.minutes,
-        //   });
-        // }
+        // QR-embedded time ranges are intentionally NOT enforced (control-panel slots only).
       }
     }
 
@@ -111,22 +95,21 @@ router.post('/', auth, async (req, res) => {
         }
         warnings.push('Outside allowed event date — admin override applied');
       }
-      // TEMPORARY: time limits disabled — control-page time slots are not enforced.
-      // Restore this block to re-enable schedule slot validation.
-      // if (!Control.getSlotKey(settings, info, true)) {
-      //   if (!hasOverride) {
-      //     return res.status(403).json({
-      //       error: Control.slotMessage(settings),
-      //       code: 'SCAN_WINDOW_CLOSED',
-      //       allowed: {
-      //         eventDates: settings.eventDates,
-      //         slots: settings.slots,
-      //         timezone: Control.timezone,
-      //       },
-      //     });
-      //   }
-      //   warnings.push('Outside allowed scan slot — admin override applied');
-      // }
+      // LIVE: control-panel time slots are the source of truth (real-time).
+      // Only Super Admin / Admin-override QRs bypass time slots.
+      const activeSlot = Control.getSlotKey(settings, info, true);
+      if (!activeSlot) {
+        return res.status(403).json({
+          error: Control.slotMessage(settings),
+          code: 'SCAN_WINDOW_CLOSED',
+          allowed: {
+            eventDates: settings.eventDates,
+            slots: settings.slots,
+            timezone: Control.timezone,
+          },
+          scannedAt: info,
+        });
+      }
     }
     const warning = isSuperAdmin || isSuperQr || isOverrideQr || hasQrAppOverride || warnings.length === 0 ? undefined : warnings.join('; ');
 

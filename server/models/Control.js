@@ -105,9 +105,20 @@ function buildDateRange(start, end) {
 function normalizeSettings(doc) {
   const base = { ...DEFAULT_SETTINGS, ...(doc || {}) };
 
-  // Permanent slot definitions (keys stay morning/afternoon/evening/night for
-  // compatibility; labels/times are the final schedule).
-  base.slots = DEFAULT_SLOTS.map((def) => ({ ...def }));
+  // Defaults are the permanent meal slots. Control panel is the source of truth:
+  // any saved slot time/enabled value from DB overrides defaults, so changes apply
+  // in real time to scanning validation.
+  const incomingSlots = Array.isArray(base.slots) ? base.slots : [];
+  base.slots = DEFAULT_SLOTS.map((def) => {
+    const found = incomingSlots.find(s => s && s.key === def.key) || {};
+    return {
+      key: def.key,
+      label: def.label,
+      start: toMinutes(found.start) !== null ? found.start : def.start,
+      end: toMinutes(found.end) !== null ? found.end : def.end,
+      enabled: typeof found.enabled === 'boolean' ? found.enabled : def.enabled,
+    };
+  });
 
   let dates = Array.isArray(base.eventDates) ? base.eventDates.filter(isDate).slice(0, 4) : [];
   if (dates.length === 0) {
@@ -258,17 +269,24 @@ const getSlotKey = (settings, info = getTimeInfo(), respectEnabled = true) => {
   const match = slots.find(s => (!respectEnabled || s.enabled) && inTimeRange(info.minutes, s));
   if (match) return match.key;
   if (respectEnabled) return null;
-  // Fallback for bypasses outside every configured window.
-  const minutes = info.minutes;
-  if (minutes >= 7 * 60 + 30 && minutes < 10 * 60) return 'morning';      // Breakfast
-  if (minutes >= 12 * 60 && minutes < 15 * 60) return 'afternoon';         // Lunch
-  if (minutes >= 17 * 60 && minutes < 18 * 60) return 'evening';           // Evening Snacks
-  if (minutes >= 19 * 60 && minutes < 22 * 60) return 'night';             // Dinner
-  // Outside the named windows: pick the nearest configured slot key.
-  if (minutes < 12 * 60) return 'morning';
-  if (minutes < 17 * 60) return 'afternoon';
-  if (minutes < 19 * 60) return 'evening';
-  return 'night';
+  if (!slots.length) return DEFAULT_SLOTS[0].key;
+  // Bypass scans outside every window are labelled using the nearest
+  // configured slot, so no time values are hardcoded here.
+  let nearest = slots[0];
+  let bestDistance = Infinity;
+  for (const slot of slots) {
+    const start = toMinutes(slot.start);
+    const end = toMinutes(slot.end);
+    if (start === null || end === null) continue;
+    const distance = info.minutes < start
+      ? start - info.minutes
+      : info.minutes > end ? info.minutes - end : 0;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      nearest = slot;
+    }
+  }
+  return nearest ? nearest.key : DEFAULT_SLOTS[0].key;
 };
 
 const isWithinWindow = (settings, info = getTimeInfo()) => {

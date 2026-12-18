@@ -160,25 +160,7 @@
       font-weight: 600;
       color: var(--text-main);
     }
-    .time-settings-disabled {
-      opacity: 0.45;
-      filter: grayscale(0.35);
-    }
-    .time-settings-disabled .slot-row {
-      pointer-events: none;
-    }
-    .time-disabled-badge {
-      display: inline-block;
-      margin-left: 0.5rem;
-      padding: 0.15rem 0.55rem;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: #fbbf24;
-      background: rgba(251, 191, 36, 0.12);
-      border: 1px solid rgba(251, 191, 36, 0.22);
-      vertical-align: middle;
-    }
+
     .sep {
       color: var(--text-muted);
       padding-bottom: 0.7rem;
@@ -300,9 +282,9 @@
           <div class="form-group"><label>Day 4 date</label><input class="event-date" type="date" data-index="3" /></div>
         </div>
         <div class="hint">These four dates are the event days. A QR scans only on its own allowed dates, which must also be one of these days.</div>
-        <div class="form-group time-settings-disabled" id="time-settings-section">
-          <label>Allowed time slots (IST) <span class="time-disabled-badge">Temporarily disabled</span></label>
-          <div class="hint" style="margin-top:0;">Time limits are temporarily turned off. All QRs can be scanned at any time. Permanent slots are set (Breakfast 7:30–10:00 AM, Lunch 12:00–3:00 PM, Evening Snacks 5:00–6:00 PM, Dinner 7:00–10:00 PM) — enforcement will be turned on when you say “run live”.</div>
+        <div class="form-group" id="time-settings-section">
+          <label>Allowed time slots (IST)</label>
+          <div class="hint" style="margin-top:0;">These time slots are the live scan rule (IST). Changes you save here apply in real time to scanning. Scans outside enabled slots are blocked (Super Admin / Admin-override QRs only can bypass).</div>
           <div id="slot-rows"></div>
         </div>
         <div class="form-group">
@@ -381,13 +363,11 @@
         input.value = (s.eventDates || [])[i] || '';
       });
       $('mode').value = s.permissionMode || 'common-only';
-      // TEMPORARY: time settings disabled in UI (server also skips time checks).
-      // Remove `disabled` and the dim styling to re-enable.
       $('slot-rows').innerHTML = (s.slots || []).map(slot => `<div class="slot-row" data-key="${slot.key}">
-        <label class="toggle"><input type="checkbox" class="slot-enabled" ${slot.enabled ? 'checked' : ''} disabled /><span class="slot-name">${slot.label}</span></label>
-        <div class="form-group"><label>Start</label><input type="time" class="slot-start" value="${slot.start}" disabled /></div>
+        <label class="toggle"><input type="checkbox" class="slot-enabled" ${slot.enabled ? 'checked' : ''} /><span class="slot-name">${slot.label}</span></label>
+        <div class="form-group"><label>Start</label><input type="time" class="slot-start" value="${slot.start}" /></div>
         <span class="sep">to</span>
-        <div class="form-group"><label>End</label><input type="time" class="slot-end" value="${slot.end}" disabled /></div>
+        <div class="form-group"><label>End</label><input type="time" class="slot-end" value="${slot.end}" /></div>
       </div>`).join('');
       admins = data.admins || [];
       $('admin-rows').innerHTML = admins.length

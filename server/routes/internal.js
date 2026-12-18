@@ -67,10 +67,12 @@ router.get('/read-window', async (req, res) => {
 
     res.json({
       ok: true,
+      enabled: !!settings.enabled,
       days,
       month: Number(settings.eventMonth),
       year: Number(settings.eventYear),
       times,
+      slots: Array.isArray(settings.slots) ? settings.slots : [],
       permissions: settings.qrAppPermissions || {},
       eventDates,
       timezone: TIMEZONE,
@@ -126,15 +128,12 @@ router.post('/sync-window', async (req, res) => {
       eventDates,
     };
     if (times.length === 4) {
-      const defs = [
-        { key: 'morning', label: 'Morning' },
-        { key: 'afternoon', label: 'Afternoon' },
-        { key: 'evening', label: 'Evening' },
-        { key: 'night', label: 'Night' },
-      ];
+      const current = await Control.getSettings();
+      const defs = ['morning', 'afternoon', 'evening', 'night'];
       patch.slots = times.map((range, i) => {
         const [start, end] = range.split(/\s*-\s*/);
-        return { ...defs[i], start, end, enabled: true };
+        const previous = (current.slots || []).find(s => s && s.key === defs[i]) || {};
+        return { key: defs[i], start, end, enabled: previous.enabled !== false };
       });
     }
     if (body.permissions !== undefined) {
