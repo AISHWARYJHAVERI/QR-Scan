@@ -68,6 +68,8 @@ router.get('/read-window', async (req, res) => {
     res.json({
       ok: true,
       enabled: !!settings.enabled,
+      scanningOpen: settings.scanningOpen !== false,
+      timeValidationEnabled: settings.timeValidationEnabled !== false,
       days,
       month: Number(settings.eventMonth),
       year: Number(settings.eventYear),

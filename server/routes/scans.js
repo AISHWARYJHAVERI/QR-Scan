@@ -36,6 +36,15 @@ router.post('/', auth, async (req, res) => {
     const settings = await Control.getSettings();
     const info = Control.getTimeInfo();
 
+    // Master scanning switch. Closed means no scan is accepted anywhere,
+    // including Super Admin / override QRs. The UI gates entry the same way.
+    if (settings.scanningOpen === false) {
+      return res.status(403).json({
+        error: 'Time is over. Scanning is closed.',
+        code: 'SCANNING_CLOSED',
+      });
+    }
+
     // Permissions synced from the QR App super-admin page. A normal admin whose
     // "scan anytime" toggle is on is treated like an override QR silently.
     const qrIdentity = String((parsedQr && (parsedQr.name || parsedQr.username)) || '').toLowerCase();
@@ -95,20 +104,22 @@ router.post('/', auth, async (req, res) => {
         }
         warnings.push('Outside allowed event date — admin override applied');
       }
-      // LIVE: control-panel time slots are the source of truth (real-time).
-      // Only Super Admin / Admin-override QRs bypass time slots.
-      const activeSlot = Control.getSlotKey(settings, info, true);
-      if (!activeSlot) {
-        return res.status(403).json({
-          error: Control.slotMessage(settings),
-          code: 'SCAN_WINDOW_CLOSED',
-          allowed: {
-            eventDates: settings.eventDates,
-            slots: settings.slots,
-            timezone: Control.timezone,
-          },
-          scannedAt: info,
-        });
+      // Independent universal switch: OFF bypasses ALL time-slot rules in one
+      // step. Date validity above is unaffected. ON uses the live saved slots.
+      if (settings.timeValidationEnabled !== false) {
+        const activeSlot = Control.getSlotKey(settings, info, true);
+        if (!activeSlot) {
+          return res.status(403).json({
+            error: Control.slotMessage(settings),
+            code: 'SCAN_WINDOW_CLOSED',
+            allowed: {
+              eventDates: settings.eventDates,
+              slots: settings.slots,
+              timezone: Control.timezone,
+            },
+            scannedAt: info,
+          });
+        }
       }
     }
     const warning = isSuperAdmin || isSuperQr || isOverrideQr || hasQrAppOverride || warnings.length === 0 ? undefined : warnings.join('; ');

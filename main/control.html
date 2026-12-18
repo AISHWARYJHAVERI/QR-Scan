@@ -258,6 +258,14 @@
           <input id="enabled" type="checkbox" />
           <span>Restrict scanning to this schedule</span>
         </div>
+        <div class="toggle">
+          <input id="time-validation" type="checkbox" />
+          <span>Time-slot validation (ON enforces slot times, OFF bypasses every time restriction)</span>
+        </div>
+        <div class="toggle">
+          <input id="scanning-open" type="checkbox" />
+          <span>Scanning open (OFF closes scanning in both apps and shows "Time is over")</span>
+        </div>
         <div class="form-grid">
           <div class="form-group">
             <label>Event month</label>
@@ -357,6 +365,8 @@
       $('password-mask').value = data.account.passwordMasked || '••••••••';
       const s = data.settings;
       $('enabled').checked = !!s.enabled;
+      $('time-validation').checked = s.timeValidationEnabled !== false;
+      $('scanning-open').checked = s.scanningOpen !== false;
       $('event-month').value = String(s.eventMonth || 12);
       $('event-year').value = s.eventYear || 2026;
       document.querySelectorAll('.event-date').forEach((input, i) => {
@@ -447,6 +457,8 @@
           body: JSON.stringify({
             settings: {
               enabled: $('enabled').checked,
+              timeValidationEnabled: $('time-validation').checked,
+              scanningOpen: $('scanning-open').checked,
               eventMonth: Number(eventMonth),
               eventYear: Number(eventYear),
               eventDates,

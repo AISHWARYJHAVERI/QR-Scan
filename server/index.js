@@ -8,6 +8,7 @@ const scanRoutes = require('./routes/scans');
 const adminRoutes = require('./routes/admin');
 const controlRoutes = require('./routes/control');
 const internalRoutes = require('./routes/internal');
+const Control = require('./models/Control');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -56,6 +57,19 @@ app.use('/api/scans', scanRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/control', controlRoutes);
 app.use('/api/internal', internalRoutes);
+
+// Public, read-only switch state so the scanner UI can gate entry in real time.
+app.get('/api/scan-status', async (req, res) => {
+  try {
+    const settings = await Control.getSettings();
+    res.json({
+      scanningOpen: settings.scanningOpen !== false,
+      timeValidationEnabled: settings.timeValidationEnabled !== false,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 const distPath = path.join(__dirname, '..', 'dist');
 app.use(express.static(distPath));

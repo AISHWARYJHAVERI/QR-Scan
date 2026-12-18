@@ -23,6 +23,8 @@ router.get('/settings', requireControl, async (req, res) => {
     res.json({
       settings: {
         enabled: !!settings.enabled,
+        timeValidationEnabled: !!settings.timeValidationEnabled,
+        scanningOpen: !!settings.scanningOpen,
         eventMonth: Number(settings.eventMonth),
         eventYear: Number(settings.eventYear),
         eventDates: settings.eventDates,

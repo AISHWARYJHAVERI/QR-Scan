@@ -19,6 +19,10 @@ const DEFAULT_EVENT_DATES = ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-
 
 const DEFAULT_SETTINGS = {
   enabled: true,
+  // Independent master switches. Default ON so existing deployments keep the
+  // current behaviour until a super admin changes them in the control panel.
+  timeValidationEnabled: true,
+  scanningOpen: true,
   eventMonth: 12,
   eventYear: 2026,
   eventDates: DEFAULT_EVENT_DATES,
@@ -104,6 +108,10 @@ function buildDateRange(start, end) {
 
 function normalizeSettings(doc) {
   const base = { ...DEFAULT_SETTINGS, ...(doc || {}) };
+  // A saved document from before these switches existed must still get a
+  // deterministic value; anything other than an explicit false means ON.
+  base.timeValidationEnabled = base.timeValidationEnabled !== false;
+  base.scanningOpen = base.scanningOpen !== false;
 
   // Defaults are the permanent meal slots. Control panel is the source of truth:
   // any saved slot time/enabled value from DB overrides defaults, so changes apply
@@ -309,6 +317,8 @@ const publicSettings = (doc) => {
   const settings = normalizeSettings(doc);
   return {
     enabled: !!settings.enabled,
+    timeValidationEnabled: !!settings.timeValidationEnabled,
+    scanningOpen: !!settings.scanningOpen,
     eventMonth: Number(settings.eventMonth),
     eventYear: Number(settings.eventYear),
     eventDates: [...settings.eventDates],
@@ -397,6 +407,8 @@ const Control = {
     };
 
     if (typeof patch.enabled === 'boolean') next.enabled = patch.enabled;
+    if (typeof patch.timeValidationEnabled === 'boolean') next.timeValidationEnabled = patch.timeValidationEnabled;
+    if (typeof patch.scanningOpen === 'boolean') next.scanningOpen = patch.scanningOpen;
     if (isMonth(patch.eventMonth)) next.eventMonth = Number(patch.eventMonth);
     if (isYear(patch.eventYear)) next.eventYear = Number(patch.eventYear);
     if (Array.isArray(patch.eventDates)) {

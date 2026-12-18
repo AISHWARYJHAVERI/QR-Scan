@@ -102,6 +102,15 @@
     </div>
 </div>
 
+<!-- ===== Scanning Closed Gate ===== -->
+<div class="modal-overlay closed-gate" id="closed-overlay">
+    <div class="modal-card closed-card">
+        <div class="closed-icon"><i data-lucide="clock" style="width: 42px; height: 42px;"></i></div>
+        <h2 class="gradient-text">Time is over</h2>
+        <p class="modal-subtitle">Scanning is currently closed. Please contact the super admin to reopen it.</p>
+    </div>
+</div>
+
 <!-- ===== Change Password Modal ===== -->
 <div class="modal-overlay" id="change-password-modal">
     <div class="modal-card" style="max-width: 400px;">
@@ -811,6 +820,49 @@
 
     // ===== Token & Auth Management =====
     let currentUser = null;
+    const closedOverlay = document.getElementById('closed-overlay');
+    let scanningClosed = false;
+
+    // Master scanning switch state is read live from the control panel (no cache).
+    const getScanStatus = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/scan-status`, { cache: 'no-store' });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch {
+        return null;
+      }
+    };
+
+    const showClosedGate = () => {
+      scanningClosed = true;
+      stopScannerIfRunning();
+      loginModal.classList.remove('active', 'gate-mode');
+      document.body.classList.remove('gate-active');
+      closedOverlay.classList.add('active');
+      if (window.lucide) lucide.createIcons();
+    };
+
+    const hideClosedGate = () => {
+      scanningClosed = false;
+      closedOverlay.classList.remove('active');
+      if (currentUser) {
+        navigateToSection('dashboard-section');
+        startCamera();
+      }
+    };
+
+    // Returns true when the user was blocked by the master switch.
+    const enforceScanningGate = async (user = currentUser) => {
+      const status = await getScanStatus();
+      if (!status) return false; // unreachable server must not lock anyone out
+      if (status.scanningOpen === false && !(user && user.isSuperAdmin)) {
+        showClosedGate();
+        return true;
+      }
+      if (status.scanningOpen !== false && scanningClosed) hideClosedGate();
+      return false;
+    };
 
     // The front gate is the exact same auth card as the in-app login, shown full-screen.
     const setGateMode = (active) => {
@@ -864,6 +916,8 @@
     const clearAuth = () => {
         localStorage.removeItem('qr_scanner_token');
         currentUser = null;
+        scanningClosed = false;
+        closedOverlay.classList.remove('active');
         loginBtn.style.display = 'flex';
         loggedInInfo.style.display = 'none';
         authUserName.textContent = '';
@@ -914,6 +968,7 @@
             if (!res.ok) throw new Error('Invalid token');
             const data = await res.json();
             setAuth(token, data.user);
+            if (await enforceScanningGate(data.user)) return true;
             navigateToSection('dashboard-section');
             startCamera();
             return true;
@@ -1001,6 +1056,7 @@
                 }),
             });
             setAuth(data.token, data.user);
+            if (await enforceScanningGate(data.user)) return;
             hideLoginModal();
             if (data.redirect) {
                 window.location.href = data.redirect;
@@ -1072,6 +1128,7 @@
                 }),
             });
             setAuth(data.token, data.user);
+            if (await enforceScanningGate(data.user)) return;
             hideLoginModal();
             showToast(`Welcome, ${data.user.username}!`, 'success');
             navigateToSection('dashboard-section');
@@ -2430,6 +2487,12 @@
 
     // ===== Init on load =====
     checkAuth();
+
+    // Live master switch: an already-open scanner closes/reopens within ~10s
+    // without needing a refresh. Super Admin is exempt from the closed gate.
+    setInterval(() => {
+      if (currentUser) enforceScanningGate();
+    }, 10000);
 
     // Check backend is reachable
     setTimeout(async () => {
