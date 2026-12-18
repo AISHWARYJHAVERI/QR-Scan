@@ -36,9 +36,9 @@ router.post('/', auth, async (req, res) => {
     const settings = await Control.getSettings();
     const info = Control.getTimeInfo();
 
-    // Master scanning switch. Closed means no scan is accepted anywhere,
-    // including Super Admin / override QRs. The UI gates entry the same way.
-    if (settings.scanningOpen === false) {
+    // Master scanning switch. While closed only the signed-in Super Admin can
+    // scan; no QR type bypasses it. The login route gates entry the same way.
+    if (settings.scanningOpen === false && !isSuperAdmin) {
       return res.status(403).json({
         error: 'Time is over. Scanning is closed.',
         code: 'SCANNING_CLOSED',
@@ -52,6 +52,8 @@ router.post('/', auth, async (req, res) => {
     const qrAppPermission = settings.qrAppPermissions && (
       settings.qrAppPermissions[qrIdentity] || settings.qrAppPermissions[qrPhone]
     );
+    // Time validation OFF skips every date and time rule: any QR-App QR scans.
+    const timeRulesOn = settings.timeValidationEnabled !== false;
     const hasQrAppOverride = !!(qrAppPermission && qrAppPermission.scanOverride);
     const hasOverride = currentUser && (
       currentUser.settingsAccess
@@ -70,7 +72,7 @@ router.post('/', auth, async (req, res) => {
       }
       if (isAdminQr) {
         if (!isOverrideQr) warnings.push('Admin QR — schedule bypassed');
-      } else if (!isOverrideQr && !hasQrAppOverride) {
+      } else if (timeRulesOn && !isOverrideQr && !hasQrAppOverride) {
         const qrDates = Control.resolveQrDates(parsedQr, settings);
         if (!qrDates.length) {
           return res.status(403).json({
@@ -92,7 +94,7 @@ router.post('/', auth, async (req, res) => {
 
     // Strict schedule (Asia/Kolkata), server-side. QR dates and picked event dates
     // must both include today, and the current time must be inside an enabled slot.
-    if (!isSuperAdmin && !isSuperQr && !isAdminQr && !isOverrideQr && !hasQrAppOverride && settings.enabled) {
+    if (!isSuperAdmin && !isSuperQr && !isAdminQr && !isOverrideQr && !hasQrAppOverride && settings.enabled && timeRulesOn) {
       if (!Control.isEventDate(settings, info)) {
         if (!hasOverride) {
           return res.status(403).json({
@@ -104,22 +106,18 @@ router.post('/', auth, async (req, res) => {
         }
         warnings.push('Outside allowed event date — admin override applied');
       }
-      // Independent universal switch: OFF bypasses ALL time-slot rules in one
-      // step. Date validity above is unaffected. ON uses the live saved slots.
-      if (settings.timeValidationEnabled !== false) {
-        const activeSlot = Control.getSlotKey(settings, info, true);
-        if (!activeSlot) {
-          return res.status(403).json({
-            error: Control.slotMessage(settings),
-            code: 'SCAN_WINDOW_CLOSED',
-            allowed: {
-              eventDates: settings.eventDates,
-              slots: settings.slots,
-              timezone: Control.timezone,
-            },
-            scannedAt: info,
-          });
-        }
+      const activeSlot = Control.getSlotKey(settings, info, true);
+      if (!activeSlot) {
+        return res.status(403).json({
+          error: Control.slotMessage(settings),
+          code: 'SCAN_WINDOW_CLOSED',
+          allowed: {
+            eventDates: settings.eventDates,
+            slots: settings.slots,
+            timezone: Control.timezone,
+          },
+          scannedAt: info,
+        });
       }
     }
     const warning = isSuperAdmin || isSuperQr || isOverrideQr || hasQrAppOverride || warnings.length === 0 ? undefined : warnings.join('; ');
@@ -145,7 +143,11 @@ router.post('/', auth, async (req, res) => {
       const timeout = setTimeout(() => controller.abort(), 5000);
       fetch(`${QR_APP_API}/api/scans`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // The key tells the QR App this scan already passed every rule here.
+        headers: {
+          'Content-Type': 'application/json',
+          'x-sync-key': process.env.EVENT_SYNC_KEY || 'qrapp-event-sync-2026',
+        },
         body: JSON.stringify({ qrValue, scannedBy, scannedByName, timeSlot, scannedAt: scan.scannedAt }),
         signal: controller.signal,
       }).then(r => {

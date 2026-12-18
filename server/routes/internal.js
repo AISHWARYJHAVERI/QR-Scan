@@ -69,6 +69,7 @@ router.get('/read-window', async (req, res) => {
       ok: true,
       enabled: !!settings.enabled,
       scanningOpen: settings.scanningOpen !== false,
+      scanEnabled: settings.scanningOpen !== false, // name used by the QR App
       timeValidationEnabled: settings.timeValidationEnabled !== false,
       days,
       month: Number(settings.eventMonth),
@@ -92,6 +93,20 @@ router.post('/sync-window', async (req, res) => {
   }
 
   const body = req.body || {};
+
+  // QR App Super Admin live switches (it calls the master switch "scanEnabled").
+  const switches = {};
+  if (typeof body.scanEnabled === 'boolean') switches.scanningOpen = body.scanEnabled;
+  if (typeof body.timeValidationEnabled === 'boolean') switches.timeValidationEnabled = body.timeValidationEnabled;
+  if (Object.keys(switches).length && body.days === undefined && body.dates === undefined) {
+    // A switch press changes only that switch, never the saved schedule.
+    try {
+      return res.json({ ok: true, settings: await Control.updateSettings(switches) });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
+  }
+
   const suppliedDates = Array.isArray(body.dates)
     ? body.dates.map(value => Control.toIsoDate(value)).filter(Boolean)
     : [];
@@ -141,6 +156,8 @@ router.post('/sync-window', async (req, res) => {
     if (body.permissions !== undefined) {
       patch.qrAppPermissions = normalizePermissions(body.permissions);
     }
+
+    Object.assign(patch, switches);
 
     const settings = await Control.updateSettings(patch);
     res.json({ ok: true, startDate, endDate, eventDates, times, timezone: TIMEZONE, settings });

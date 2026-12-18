@@ -7,10 +7,15 @@ const auth = require('../middleware/auth');
 
 const router = express.Router();
 
+// Master scanning switch: while it is OFF only the Super Admin may enter.
+const CLOSED = { error: 'Time is over. Scanning is closed.', code: 'SCANNING_CLOSED' };
+const isScanningClosed = async () => (await Control.getSettings()).scanningOpen === false;
+
 const MOBILE_PATTERN = /^\d{10,15}$/;
 
 router.post('/register', async (req, res) => {
   try {
+    if (await isScanningClosed()) return res.status(403).json(CLOSED);
     const mobile = String(req.body.mobile || '').replace(/\s+/g, '');
     const password = req.body.password;
     if (!mobile || !password) {
@@ -62,6 +67,7 @@ router.post('/login', async (req, res) => {
     const controlMatch = await Control.verifyCredentials(identifier, password);
     if (controlMatch) {
       const role = controlMatch.role;
+      if (role !== 'super' && await isScanningClosed()) return res.status(403).json(CLOSED);
       const controlUser = await Control.getControlUser(role);
       const token = jwt.sign(
         { userId: controlUser.id, control: true, role },
@@ -86,6 +92,7 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
     const settings = await Control.getSettings();
+    if (settings.scanningOpen === false) return res.status(403).json(CLOSED);
     const permission = (settings.permissions && settings.permissions[user._id.toString()]) || {};
     const token = jwt.sign({ userId: user._id.toString() }, process.env.JWT_SECRET, { expiresIn: '7d' });
     res.json({

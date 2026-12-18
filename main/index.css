@@ -2131,28 +2131,21 @@ body.gate-active .scan-feedback {
   display: none !important;
 }
 
-/* ===== Scanning closed gate (master on/off switch) ===== */
-.modal-overlay.closed-gate {
-  z-index: 5200;
-  background: var(--bg-dark);
-  opacity: 1;
-  pointer-events: none;
-  transition: none;
-}
-.modal-overlay.closed-gate.active { pointer-events: auto; }
-.closed-card { text-align: center; max-width: 430px; }
-.closed-icon {
-  width: 76px;
-  height: 76px;
-  margin: 0 auto 1rem;
+/* ===== Scanning closed notice on the login card (master on/off switch) ===== */
+.closed-banner {
   display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  color: #f59e0b;
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.1);
+  gap: 0.85rem;
+  margin-bottom: 1.1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.12);
 }
+.closed-banner[hidden] { display: none; }
+.closed-banner strong { display: block; font-size: 1.1rem; }
+.closed-banner span { font-size: 0.88rem; color: #fde68a; }
 
 /* ===== Scanned By column + realtime breakdown ===== */
 .scanned-by-cell {

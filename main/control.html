@@ -131,6 +131,54 @@
       accent-color: var(--green);
       cursor: pointer;
     }
+    .live-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 0;
+    }
+    .live-row + .live-row { border-top: 1px solid rgba(255,255,255,0.06); }
+    .live-name { font-weight: 600; color: var(--text-main); }
+    .live-switch {
+      flex-shrink: 0;
+      min-width: 84px;
+      min-height: 44px;
+      border-radius: 999px;
+      border: 1px solid #ef4444;
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .live-switch[aria-checked="true"] {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+    }
+    .live-switch:disabled { opacity: 0.6; cursor: wait; }
+    .live-switch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .live-error {
+      margin: 0.85rem 0;
+      padding: 0.9rem 1rem;
+      border: 1px solid #ef4444;
+      border-left-width: 5px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      color: #fecaca;
+      font-size: 0.9rem;
+    }
+    .live-error[hidden] { display: none; }
+    .live-error-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
+    .live-error-tags span {
+      padding: 0.1rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid #ef4444;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .live-error-actions { display: flex; gap: 0.6rem; margin-top: 0.75rem; }
     .slot-row {
       display: grid;
       grid-template-columns: 1.1fr 1fr auto 1fr;
@@ -224,6 +272,34 @@
 
     <div id="content" class="control-stack" style="display:none">
       <section class="glass-card modal-form control-card">
+        <h2><i data-lucide="power"></i> Live controls</h2>
+        <div class="hint" style="margin-top:0;">These switches save the moment you press them. No Save button needed.</div>
+        <div id="live-error" class="live-error" role="alert" hidden>
+          <div class="live-error-tags"><span id="live-error-priority">High priority · Important</span><span id="live-error-category"></span></div>
+          <strong id="live-error-title"></strong>
+          <div id="live-error-fix"></div>
+          <div class="live-error-actions">
+            <button id="live-error-retry" class="btn btn-primary" type="button">Try again</button>
+            <button id="live-error-ignore" class="btn btn-secondary" type="button">Ignore</button>
+          </div>
+        </div>
+        <div class="live-row">
+          <div>
+            <div class="live-name" id="scanning-open-name">Scanning</div>
+            <div class="hint" id="scanning-open-hint"></div>
+          </div>
+          <button id="scanning-open" class="live-switch" type="button" role="switch" aria-checked="true" aria-labelledby="scanning-open-name" aria-describedby="scanning-open-hint">ON</button>
+        </div>
+        <div class="live-row">
+          <div>
+            <div class="live-name" id="time-validation-name">Time validation</div>
+            <div class="hint" id="time-validation-hint"></div>
+          </div>
+          <button id="time-validation" class="live-switch" type="button" role="switch" aria-checked="true" aria-labelledby="time-validation-name" aria-describedby="time-validation-hint">ON</button>
+        </div>
+      </section>
+
+      <section class="glass-card modal-form control-card">
         <h2><i data-lucide="key-round"></i> Credentials</h2>
         <div class="form-group">
           <label>ID</label>
@@ -257,14 +333,6 @@
         <div class="toggle">
           <input id="enabled" type="checkbox" />
           <span>Restrict scanning to this schedule</span>
-        </div>
-        <div class="toggle">
-          <input id="time-validation" type="checkbox" />
-          <span>Time-slot validation (ON enforces slot times, OFF bypasses every time restriction)</span>
-        </div>
-        <div class="toggle">
-          <input id="scanning-open" type="checkbox" />
-          <span>Scanning open (OFF closes scanning in both apps and shows "Time is over")</span>
         </div>
         <div class="form-grid">
           <div class="form-group">
@@ -360,13 +428,94 @@
 
     let admins = [];
 
+    // ===== Live controls: each press saves only its own field immediately =====
+    const LIVE_SWITCHES = {
+      scanningOpen: { id: 'scanning-open', name: 'Scanning' },
+      timeValidationEnabled: { id: 'time-validation', name: 'Time validation' },
+    };
+    const live = { scanningOpen: true, timeValidationEnabled: true, enabled: true };
+    let liveSaving = false;
+    let failedChange = null;
+
+    function renderLive(settings) {
+      for (const field of Object.keys(live)) {
+        if (settings && typeof settings[field] === 'boolean') live[field] = settings[field];
+      }
+      for (const [field, { id }] of Object.entries(LIVE_SWITCHES)) {
+        $(id).setAttribute('aria-checked', String(live[field]));
+        $(id).textContent = live[field] ? 'ON' : 'OFF';
+        $(id).disabled = liveSaving;
+      }
+      $('scanning-open-hint').textContent = live.scanningOpen
+        ? 'Scanner is open. Users can log in and scan.'
+        : 'Scanner is closed. Login shows "Time is over". Only Super Admin can enter.';
+      $('time-validation-hint').textContent = !live.timeValidationEnabled
+        ? 'Dates and times are not checked. Any QR App code scans on any day, at any time.'
+        : live.enabled
+          ? 'Scans work only on the event dates and inside the time slots below.'
+          : 'No effect right now: "Restrict scanning to this schedule" is off below. Tick it and save the schedule to enforce slot times.';
+    }
+
+    function showLiveError(field, value, err) {
+      const { name } = LIVE_SWITCHES[field];
+      const signedOut = err.status === 401 || err.status === 403;
+      failedChange = signedOut ? null : { field, value };
+      $('live-error-category').textContent = signedOut ? 'Access' : err.status ? 'Server' : 'Connection';
+      $('live-error-title').textContent = `${name} was not turned ${value ? 'ON' : 'OFF'}.`;
+      $('live-error-fix').textContent = signedOut
+        ? 'Your login expired or has no control access. Log in again, then press the switch.'
+        : err.status
+          ? `The server could not confirm the change (${err.error || 'error ' + err.status}). Try again.`
+          : 'The server could not be reached, so the change is not confirmed. Check your internet, then try again.';
+      $('live-error-retry').style.display = signedOut ? 'none' : '';
+      $('live-error').hidden = false;
+    }
+
+    async function setLive(field, value) {
+      if (liveSaving) return;
+      liveSaving = true;
+      $('live-error').hidden = true;
+      renderLive();
+      $(LIVE_SWITCHES[field].id).textContent = 'Saving…';
+      let saved = null;
+      try {
+        const res = await api('/control/settings', {
+          method: 'PUT',
+          body: JSON.stringify({ settings: { [field]: value } }),
+        });
+        saved = res.settings;
+        showToast(`${LIVE_SWITCHES[field].name} is ${value ? 'ON' : 'OFF'}`, 'success');
+      } catch (err) {
+        showLiveError(field, value, err);
+      } finally {
+        liveSaving = false;
+        renderLive(saved);
+      }
+    }
+
+    for (const [field, { id }] of Object.entries(LIVE_SWITCHES)) {
+      $(id).addEventListener('click', () => setLive(field, !live[field]));
+    }
+    $('live-error-retry').addEventListener('click', () => {
+      if (failedChange) setLive(failedChange.field, failedChange.value);
+    });
+    $('live-error-ignore').addEventListener('click', () => { $('live-error').hidden = true; });
+
+    // Show changes made from another device or the QR App when returning to this tab.
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden || liveSaving || $('content').style.display === 'none') return;
+      try {
+        const data = await api('/control/settings');
+        if (!liveSaving) renderLive(data.settings);
+      } catch { /* the next press reports any problem */ }
+    });
+
     function render(data) {
       $('account-id').value = data.account.username;
       $('password-mask').value = data.account.passwordMasked || '••••••••';
       const s = data.settings;
       $('enabled').checked = !!s.enabled;
-      $('time-validation').checked = s.timeValidationEnabled !== false;
-      $('scanning-open').checked = s.scanningOpen !== false;
+      renderLive(s);
       $('event-month').value = String(s.eventMonth || 12);
       $('event-year').value = s.eventYear || 2026;
       document.querySelectorAll('.event-date').forEach((input, i) => {
@@ -457,8 +606,6 @@
           body: JSON.stringify({
             settings: {
               enabled: $('enabled').checked,
-              timeValidationEnabled: $('time-validation').checked,
-              scanningOpen: $('scanning-open').checked,
               eventMonth: Number(eventMonth),
               eventYear: Number(eventYear),
               eventDates,
@@ -467,6 +614,7 @@
             },
           }),
         });
+        renderLive(res.settings);
         showToast(res.message || 'Settings saved', 'success');
       } catch (err) {
         showToast(err.error || 'Failed to save settings', 'error');
