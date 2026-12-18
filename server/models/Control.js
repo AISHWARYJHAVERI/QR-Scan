@@ -112,6 +112,9 @@ function normalizeSettings(doc) {
   // deterministic value; anything other than an explicit false means ON.
   base.timeValidationEnabled = base.timeValidationEnabled !== false;
   base.scanningOpen = base.scanningOpen !== false;
+  // Retired "restrict to schedule" flag: timeValidationEnabled is now the only
+  // switch for date/time rules, so an old saved false must not weaken it.
+  base.enabled = true;
 
   // Defaults are the permanent meal slots. Control panel is the source of truth:
   // any saved slot time/enabled value from DB overrides defaults, so changes apply
@@ -406,7 +409,6 @@ const Control = {
       qrAppPermissions: { ...(current.qrAppPermissions || {}) },
     };
 
-    if (typeof patch.enabled === 'boolean') next.enabled = patch.enabled;
     if (typeof patch.timeValidationEnabled === 'boolean') next.timeValidationEnabled = patch.timeValidationEnabled;
     if (typeof patch.scanningOpen === 'boolean') next.scanningOpen = patch.scanningOpen;
     if (isMonth(patch.eventMonth)) next.eventMonth = Number(patch.eventMonth);

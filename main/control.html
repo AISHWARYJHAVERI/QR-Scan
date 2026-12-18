@@ -330,10 +330,6 @@
 
       <section class="glass-card modal-form control-card">
         <h2><i data-lucide="calendar-days"></i> Scan schedule</h2>
-        <div class="toggle">
-          <input id="enabled" type="checkbox" />
-          <span>Restrict scanning to this schedule</span>
-        </div>
         <div class="form-grid">
           <div class="form-group">
             <label>Event month</label>
@@ -433,7 +429,7 @@
       scanningOpen: { id: 'scanning-open', name: 'Scanning' },
       timeValidationEnabled: { id: 'time-validation', name: 'Time validation' },
     };
-    const live = { scanningOpen: true, timeValidationEnabled: true, enabled: true };
+    const live = { scanningOpen: true, timeValidationEnabled: true };
     let liveSaving = false;
     let failedChange = null;
 
@@ -447,13 +443,11 @@
         $(id).disabled = liveSaving;
       }
       $('scanning-open-hint').textContent = live.scanningOpen
-        ? 'Scanner is open. Users can log in and scan.'
-        : 'Scanner is closed. Login shows "Time is over". Only Super Admin can enter.';
-      $('time-validation-hint').textContent = !live.timeValidationEnabled
-        ? 'Dates and times are not checked. Any QR App code scans on any day, at any time.'
-        : live.enabled
-          ? 'Scans work only on the event dates and inside the time slots below.'
-          : 'No effect right now: "Restrict scanning to this schedule" is off below. Tick it and save the schedule to enforce slot times.';
+        ? 'People can log in and scan.'
+        : 'Closed. People see "Time is over".';
+      $('time-validation-hint').textContent = live.timeValidationEnabled
+        ? 'Scan only on event dates and meal times.'
+        : 'Scan any day, any time.';
     }
 
     function showLiveError(field, value, err) {
@@ -514,7 +508,6 @@
       $('account-id').value = data.account.username;
       $('password-mask').value = data.account.passwordMasked || '••••••••';
       const s = data.settings;
-      $('enabled').checked = !!s.enabled;
       renderLive(s);
       $('event-month').value = String(s.eventMonth || 12);
       $('event-year').value = s.eventYear || 2026;
@@ -605,7 +598,6 @@
           method: 'PUT',
           body: JSON.stringify({
             settings: {
-              enabled: $('enabled').checked,
               eventMonth: Number(eventMonth),
               eventYear: Number(eventYear),
               eventDates,
